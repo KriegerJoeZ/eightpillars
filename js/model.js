@@ -1,0 +1,143 @@
+// Modèle de données et calculs, repris de l'artefact d'origine.
+// grid = { goal, pillars: [ { name, actions: [ { t, d } ] } ] }  (8 × 8, d = jours prévus, 0 = dimanche … 6 = samedi)
+// days = { 'AAAA-MM-JJ': { planned: ['p0a3', …], done: [...], note } }
+import { parseYmd, todayStr, shiftDay } from './util.js';
+
+export const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
+export const WEEKDAYS = [1, 2, 3, 4, 5];
+// Position des 8 piliers / actions autour de la case centrale d'un bloc 3×3.
+export const POS = [0, 1, 2, 3, 5, 6, 7, 8];
+
+const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+export const okId = (id) => typeof id === 'string' && /^p[0-7]a[0-7]$/.test(id);
+export const okDate = (k) => typeof k === 'string' && /^\d{4}-\d\d-\d\d$/.test(k);
+export const idOf = (p, a) => `p${p}a${a}`;
+export const pillarOf = (id) => +id[1];
+export const actionOf = (id) => +id[3];
+
+export function normGrid(g) {
+  const o = { goal: str(g && g.goal, 200), pillars: [] };
+  for (let i = 0; i < 8; i++) {
+    const p = (g && Array.isArray(g.pillars) && g.pillars[i]) || {};
+    const actions = [];
+    for (let j = 0; j < 8; j++) {
+      const a = (Array.isArray(p.actions) && p.actions[j]) || {};
+      const d = Array.isArray(a.d)
+        ? [...new Set(a.d.filter((x) => Number.isInteger(x) && x >= 0 && x < 7))].sort()
+        : ALL_DAYS.slice();
+      actions.push({ t: str(a.t, 160), d });
+    }
+    o.pillars.push({ name: str(p.name, 80), actions });
+  }
+  return o;
+}
+
+export function normDay(r) {
+  r = r || {};
+  const planned = [...new Set((Array.isArray(r.planned) ? r.planned : []).filter(okId))];
+  const done = [...new Set((Array.isArray(r.done) ? r.done : []).filter(okId))];
+  return { planned, done, note: str(r.note, 4000) };
+}
+
+export function normDays(days) {
+  const o = {};
+  if (days && typeof days === 'object') for (const k in days) if (okDate(k)) o[k] = normDay(days[k]);
+  return o;
+}
+
+export const emptyData = () => ({ grid: normGrid({}), days: {} });
+
+export const countActions = (grid) =>
+  grid.pillars.reduce((n, p) => n + p.actions.filter((a) => a.t.trim()).length, 0);
+
+// Actions prévues un jour donné, d'après la grille actuelle.
+export function plannedFor(grid, date) {
+  const wd = parseYmd(date).getDay();
+  const out = [];
+  grid.pillars.forEach((p, i) =>
+    p.actions.forEach((a, j) => {
+      if (a.t.trim() && a.d.includes(wd)) out.push(idOf(i, j));
+    })
+  );
+  return out;
+}
+
+// Vue d'une journée. Un jour enregistré garde ses actions prévues figées ;
+// aujourd'hui, on y ajoute ce que la grille prévoit désormais.
+export function dayView(data, date) {
+  const rec = data.days[date];
+  let planned;
+  if (rec) planned = date === todayStr() ? [...new Set([...rec.planned, ...plannedFor(data.grid, date)])] : rec.planned;
+  else planned = plannedFor(data.grid, date);
+  const done = (rec ? rec.done : []).filter((id) => planned.includes(id));
+  return { rec, planned, done };
+}
+
+// +1 par action prévue faite, −1 par action prévue manquée.
+export const score = (v) => v.done.length - (v.planned.length - v.done.length);
+
+// Série chronologique des journées comptées, avec cumul global et par pilier.
+export function series(data) {
+  let cum = 0;
+  const pc = Array(8).fill(0);
+  return Object.keys(data.days)
+    .sort()
+    .map((dt) => {
+      const v = dayView(data, dt);
+      const dn = new Set(v.done);
+      const pp = Array(8).fill(0);
+      const pd = Array(8).fill(0);
+      v.planned.forEach((id) => {
+        const p = pillarOf(id);
+        pp[p]++;
+        if (dn.has(id)) pd[p]++;
+      });
+      for (let i = 0; i < 8; i++) pc[i] += 2 * pd[i] - pp[i];
+      const s = score(v);
+      cum += s;
+      return { dt, s, cum, pc: pc.slice(), pp, pd, n: v.planned.length, k: v.done.length };
+    });
+}
+
+// Jours d'affilée comptés, jusqu'à aujourd'hui (ou hier si aujourd'hui n'est pas encore compté).
+export function currentStreak(data) {
+  let n = 0;
+  let c = data.days[todayStr()] ? todayStr() : shiftDay(todayStr(), -1);
+  while (data.days[c]) {
+    n++;
+    c = shiftDay(c, -1);
+  }
+  return n;
+}
+
+export function bestStreak(data) {
+  const keys = Object.keys(data.days).sort();
+  let best = 0;
+  let run = 0;
+  let prev = null;
+  for (const k of keys) {
+    run = prev && shiftDay(prev, 1) === k ? run + 1 : 1;
+    best = Math.max(best, run);
+    prev = k;
+  }
+  return best;
+}
+
+// Import : accepte le format Eight Pillars et celui de l'ancien artefact
+// { grid:{goal,pillars:[{name,actions:[{t,d}]}]}, days:{…} }.
+export function parseImport(obj) {
+  if (!obj || typeof obj !== 'object') throw new Error('format');
+  const grid = obj.grid && typeof obj.grid === 'object' ? obj.grid : Array.isArray(obj.pillars) ? obj : null;
+  if (!grid || !Array.isArray(grid.pillars)) throw new Error('format');
+  return { grid: normGrid(grid), days: normDays(obj.days) };
+}
+
+export function exportPayload(data) {
+  return {
+    app: 'eight-pillars',
+    version: 1,
+    exported: new Date().toISOString(),
+    grid: data.grid,
+    days: data.days,
+  };
+}
