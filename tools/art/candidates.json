@@ -1,0 +1,349 @@
+[
+{
+"key": "vangogh-cypresses",
+"m": "met",
+"k": "436535",
+"r": "legendary"
+},
+{
+"key": "hokusai-wave",
+"m": "met",
+"k": "45434",
+"r": "legendary"
+},
+{
+"key": "rembrandt-nightwatch",
+"m": "rijks",
+"k": "SK-C-5",
+"a": "Rembrandt van Rijn",
+"r": "legendary",
+"t": "The Night Watch",
+"d": "1642"
+},
+{
+"key": "vermeer-milkmaid",
+"m": "rijks",
+"k": "SK-A-2344",
+"a": "Johannes Vermeer",
+"r": "legendary",
+"t": "The Milkmaid",
+"d": "c. 1660"
+},
+{
+"key": "bruegel-harvesters",
+"m": "met",
+"k": "435809",
+"r": "legendary"
+},
+{
+"key": "vermeer-pitcher",
+"m": "met",
+"k": "437881",
+"r": "legendary"
+},
+{
+"key": "rembrandt-aristotle",
+"m": "met",
+"k": "437394",
+"r": "epic"
+},
+{
+"key": "vangogh-irises",
+"m": "met",
+"k": "436528",
+"r": "epic"
+},
+{
+"key": "vangogh-selfrijks",
+"m": "rijks",
+"k": "SK-A-3262",
+"a": "Vincent van Gogh",
+"r": "epic",
+"t": "Self-portrait",
+"d": "1887"
+},
+{
+"key": "klimt-primavesi",
+"m": "met",
+"k": "Mäda Primavesi Klimt",
+"a": "Klimt",
+"r": "epic"
+},
+{
+"key": "degas-dance",
+"m": "met",
+"k": "438817",
+"r": "epic"
+},
+{
+"key": "cole-oxbow",
+"m": "met",
+"k": "10497",
+"r": "rare"
+},
+{
+"key": "cezanne-cards",
+"m": "met",
+"k": "435868",
+"r": "rare"
+},
+{
+"key": "rembrandt-bride",
+"m": "rijks",
+"k": "SK-C-216",
+"a": "Rembrandt van Rijn",
+"r": "rare",
+"t": "The Jewish Bride",
+"d": "c. 1665–1669"
+},
+{
+"key": "vermeer-street",
+"m": "rijks",
+"k": "SK-A-2860",
+"a": "Johannes Vermeer",
+"r": "rare",
+"t": "The Little Street",
+"d": "c. 1658"
+},
+{
+"key": "vangogh-sunflowers",
+"m": "met",
+"k": "436524",
+"r": "rare"
+},
+{
+"key": "sargent-madamex",
+"m": "met",
+"k": "12127",
+"r": "epic"
+},
+{
+"key": "hokusai-redfuji",
+"m": "met",
+"k": "55736",
+"a": "Katsushika Hokusai",
+"r": "rare"
+},
+{
+"key": "vermeer-letter",
+"m": "rijks",
+"k": "SK-C-251",
+"a": "Johannes Vermeer",
+"r": "rare",
+"t": "Woman Reading a Letter",
+"d": "c. 1663"
+},
+{
+"key": "avercamp-skaters",
+"m": "rijks",
+"k": "SK-A-1718",
+"a": "Hendrick Avercamp",
+"r": "common",
+"t": "Winter Landscape with Ice Skaters",
+"d": "c. 1608"
+},
+{
+"key": "asselijn-swan",
+"m": "rijks",
+"k": "SK-A-4",
+"a": "Jan Asselijn",
+"r": "common",
+"t": "The Threatened Swan",
+"d": "c. 1650"
+},
+{
+"key": "ruisdael-windmill",
+"m": "rijks",
+"k": "SK-C-211",
+"a": "Jacob van Ruisdael",
+"r": "common",
+"t": "The Windmill at Wijk bij Duurstede",
+"d": "c. 1668–1670"
+},
+{
+"key": "hals-drinker",
+"m": "rijks",
+"k": "SK-A-135",
+"a": "Frans Hals",
+"r": "common",
+"t": "The Merry Drinker",
+"d": "1628–1630"
+},
+{
+"key": "bonheur-horsefair",
+"m": "met",
+"k": "Horse Fair Bonheur",
+"a": "Bonheur",
+"r": "common"
+},
+{
+"key": "bierstadt-rockies",
+"m": "met",
+"k": "Rocky Mountains Lander's Peak Bierstadt",
+"a": "Bierstadt",
+"r": "common"
+},
+{
+"key": "hiroshige-shower",
+"m": "met",
+"k": "Sudden Shower Shin-Ohashi Hiroshige",
+"a": "Hiroshige",
+"r": "common"
+},
+{
+"key": "hiroshige-kanbara",
+"m": "met",
+"k": "56915",
+"a": "Hiroshige",
+"r": "common"
+},
+{
+"key": "hokusai-ejiri",
+"m": "met",
+"k": "Ejiri Suruga Hokusai",
+"a": "Hokusai",
+"r": "common"
+},
+{
+"key": "vangogh-olive",
+"m": "met",
+"k": "Olive Trees van Gogh",
+"a": "Vincent van Gogh",
+"r": "common"
+},
+{
+"key": "pissarro-montmartre",
+"m": "met",
+"k": "Boulevard Montmartre Pissarro",
+"a": "Camille Pissarro",
+"r": "common"
+},
+{
+"key": "turner-venice",
+"m": "met",
+"k": "Venice Madonna della Salute Turner",
+"a": "Turner",
+"r": "common"
+},
+{
+"key": "gauguin-ia-orana",
+"m": "met",
+"k": "Ia Orana Maria Gauguin",
+"a": "Paul Gauguin",
+"r": "common"
+},
+{
+"key": "inness-lackawanna",
+"m": "met",
+"k": "Delaware Water Gap Inness",
+"a": "Inness",
+"r": "common"
+},
+{
+"key": "vangogh-strawhat",
+"m": "met",
+"k": "Self-Portrait with a Straw Hat van Gogh",
+"a": "Vincent van Gogh",
+"r": "epic"
+},
+{
+"key": "elgreco-toledo",
+"m": "met",
+"k": "436575",
+"r": "epic"
+},
+{
+"key": "seurat-circus",
+"m": "met",
+"k": "Circus Sideshow Seurat",
+"a": "Georges Seurat",
+"r": "epic"
+},
+{
+"key": "renoir-charpentier",
+"m": "met",
+"k": "Madame Georges Charpentier and Her Children Renoir",
+"a": "Renoir",
+"r": "epic"
+},
+{
+"key": "homer-veteran",
+"m": "met",
+"k": "11145",
+"r": "rare"
+},
+{
+"key": "dehooch-linen",
+"m": "rijks",
+"k": "SK-C-1191",
+"a": "Pieter de Hooch",
+"r": "rare",
+"t": "Interior with Women beside a Linen Cupboard",
+"d": "1663"
+},
+{
+"key": "vangogh-oleanders",
+"m": "met",
+"k": "Oleanders van Gogh",
+"a": "Vincent van Gogh",
+"r": "rare"
+},
+{
+"key": "cezanne-victoire",
+"m": "met",
+"k": "Mont Sainte-Victoire Cézanne",
+"a": "Paul C",
+"r": "rare"
+},
+{
+"m": "met",
+"k": "11122",
+"r": "rare",
+"key": "homer-gulfstream"
+},
+{
+"key": "hokusai-kajikazawa",
+"m": "met",
+"k": "39656",
+"r": "rare"
+},
+{
+"key": "eakins-net",
+"m": "met",
+"k": "10826",
+"r": "common"
+},
+{
+"m": "met",
+"k": "437430",
+"r": "common",
+"key": "renoir-seashore"
+},
+{
+"key": "gabriel-windmill",
+"m": "rijks",
+"k": "SK-A-1505",
+"a": "Paul Joseph Constantin Gabriël",
+"r": "common",
+"t": "A Windmill on a Polder Waterway, Known as “In the Month of July”",
+"d": "c. 1889"
+},
+{
+"key": "steen-family",
+"m": "rijks",
+"k": "SK-C-229",
+"a": "Jan Steen",
+"r": "rare",
+"t": "The Merry Family",
+"d": "1668"
+},
+{
+"key": "breitner-kimono",
+"m": "rijks",
+"k": "SK-A-3584",
+"a": "George Hendrik Breitner",
+"r": "common",
+"t": "Girl in a White Kimono",
+"d": "1894"
+}
+]

@@ -9,7 +9,17 @@ export const parseYmd = (s) => {
   const [y, m, d] = s.split('-').map(Number);
   return new Date(y, m - 1, d);
 };
-export const todayStr = () => ymd(new Date());
+// Horloge de test : ?clock=AAAA-MM-JJ fige la date du jour (pour simuler des semaines).
+// Dans ce mode, les données vont dans un espace de stockage séparé (voir store.js).
+export const CLOCK = (() => {
+  try {
+    const c = new URLSearchParams(location.search).get('clock');
+    return /^\d{4}-\d\d-\d\d$/.test(c || '') ? c : null;
+  } catch (e) {
+    return null;
+  }
+})();
+export const todayStr = () => CLOCK || ymd(new Date());
 export const shiftDay = (s, n) => {
   const d = parseYmd(s);
   d.setDate(d.getDate() + n);

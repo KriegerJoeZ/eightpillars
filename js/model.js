@@ -129,15 +129,30 @@ export function parseImport(obj) {
   if (!obj || typeof obj !== 'object') throw new Error('format');
   const grid = obj.grid && typeof obj.grid === 'object' ? obj.grid : Array.isArray(obj.pillars) ? obj : null;
   if (!grid || !Array.isArray(grid.pillars)) throw new Error('format');
-  return { grid: normGrid(grid), days: normDays(obj.days) };
+  // cards et clicks n'existent qu'à partir de la version 2 ; store.js les remet d'aplomb.
+  return { grid: normGrid(grid), days: normDays(obj.days), cards: obj.cards || null, clicks: normClicks(obj.clicks) };
+}
+
+// Clics de validation, pour la future carte de chaleur :
+// { at: 'AAAA-MM-JJTHH:MM:SS' (heure locale du clic), d: journée cochée, id: case, x, y: position 0…1 dans la case }.
+export const MAX_CLICKS = 50000;
+const frac = (v) => (typeof v === 'number' && v >= 0 && v <= 1 ? Math.round(v * 1000) / 1000 : null);
+export function normClicks(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((c) => c && okId(c.id) && okDate(c.d) && typeof c.at === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/.test(c.at))
+    .slice(-MAX_CLICKS)
+    .map((c) => ({ at: c.at, d: c.d, id: c.id, x: frac(c.x), y: frac(c.y) }));
 }
 
 export function exportPayload(data) {
   return {
     app: 'eight-pillars',
-    version: 1,
+    version: 2,
     exported: new Date().toISOString(),
     grid: data.grid,
     days: data.days,
+    cards: data.cards,
+    clicks: data.clicks,
   };
 }
