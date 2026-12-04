@@ -9,7 +9,8 @@ Un objectif, huit piliers, soixante-quatre actions quotidiennes. Une application
 - Une grille de 9 × 9 : l'objectif au centre, 8 piliers autour, 8 actions par pilier.
 - Chaque action a ses jours prévus. Un jour prévu : faite, +1 ; manquée, −1.
 - Une journée entre dans la courbe dès qu'on coche une action, qu'on écrit au journal ou qu'on la valide.
-- Onglets : **Aujourd'hui** (score du jour, actions à cocher, journal), **Grille** (édition), **Progrès** (score total, réalisation, série, courbe, piliers).
+- Onglets : **Aujourd'hui** (score du jour, actions à cocher, journal), **Grille**, **Progrès** (score total, réalisation, série, courbe, piliers).
+- La Grille a deux modes. **Cocher** (par défaut) : toucher une action prévue aujourd'hui la valide, comme dans Aujourd'hui, et son morceau se dévoile sur place ; une action non prévue est atténuée et affiche son texte et ses jours. **Modifier** : toucher une case ouvre l'éditeur. Un appui long ouvre l'éditeur dans les deux modes. Sur téléphone, on coche dans un bloc ouvert ; sur ordinateur, directement dans la grille 9 × 9.
 - Présentation au premier lancement avec Paul, étudiant qui veut finir major de sa promo ; relançable depuis l'aide.
 - Anglais, français, espagnol ; thème sombre par défaut, clair en option.
 - Export et import d'une sauvegarde JSON : grille, journées, cartes, morceaux et clics (accepte aussi l'ancien format `{grid, days}` ; les cartes démarrent alors à zéro).

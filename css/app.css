@@ -882,15 +882,44 @@ p {
   font-weight: 300;
   opacity: 0.7;
 }
+/* Action faite aujourd'hui : liseré et pastille cochée, lisibles dans les deux thèmes. */
 .cell.done::after {
   content: '';
   position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 7px;
-  height: 7px;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 2px var(--ok);
+  pointer-events: none;
+}
+.cell .ck {
+  position: absolute;
+  z-index: 2;
+  top: 4px;
+  right: 4px;
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
   border-radius: 50%;
   background: var(--ok);
+  color: var(--bg);
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.cell .ck svg {
+  width: 11px;
+  height: 11px;
+  stroke-width: 3;
+}
+.zoom-grid .cell .ck {
+  top: 7px;
+  right: 7px;
+  width: 22px;
+  height: 22px;
+}
+.zoom-grid .cell .ck svg {
+  width: 14px;
+  height: 14px;
 }
 .blk.center .cell.pillar {
   background: var(--surface-3);
@@ -2185,6 +2214,34 @@ dialog {
     opacity: 0;
     transform: translateY(8px);
   }
+}
+
+/* ---------- Grille : mode Cocher / Modifier ---------- */
+.grid-mode {
+  width: min(100%, 240px);
+  margin: 0 auto 10px;
+  padding: 3px;
+  border-radius: 12px;
+}
+.grid-mode button {
+  min-height: 32px;
+  font-size: 13px;
+  border-radius: 9px;
+}
+.zoomed .grid-mode {
+  margin-top: 4px;
+}
+.cell {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* Action non prévue aujourd'hui : atténuée, on peut la toucher pour lire son texte et ses jours. */
+.checking .cell.action.off {
+  opacity: 0.42;
+}
+.checking .cell.action.off:hover {
+  opacity: 0.7;
 }
 
 /* ---------- Mouvement réduit ---------- */
