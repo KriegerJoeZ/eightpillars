@@ -5,8 +5,12 @@ import { series, pillarOf, actionOf } from './model.js';
 import { esc, sg, reducedMotion } from './util.js';
 import { icon } from './icons.js';
 import { sparkPath } from './chart.js';
+import { ART_BY_ID } from './catalog.js';
+import { pieceBg } from './cards.js';
+import { artTitle, rarLabel } from './art.js';
 
-const STEPS = 7;
+const STEPS = 8;
+const TOUR_ART = 'vermeer-street'; // mise en cache d'office par le service worker
 let dlg;
 let step = 0;
 let paul;
@@ -117,6 +121,20 @@ function curve() {
     <svg viewBox="0 0 300 140" preserveAspectRatio="none" aria-hidden="true"><path class="tc-line${reducedMotion() ? '' : ' draw'}" d="${d}" pathLength="1"/></svg></div>`;
 }
 
+// Un tableau qui se dévoile morceau par morceau, puis la carte gagnée.
+function artReveal() {
+  const a = ART_BY_ID[TOUR_ART];
+  const order = [0, 1, 2, 5, 8, 7, 6, 3];
+  const cells = Array.from({ length: 9 }, (_, c) => {
+    const k = c === 4 ? 8 : order.indexOf(c);
+    return `<i class="${c === 4 ? 'ta-c' : ''}"><span class="pz" style="${pieceBg(a, c)};--i:${k}"></span></i>`;
+  }).join('');
+  return `<div class="tour-art rar-${a.rarity}${reducedMotion() ? ' still' : ''}">
+    <div class="ta-grid" aria-hidden="true">${cells}</div>
+    <div class="ta-cap"><span class="rar-tag">${rarLabel(a.rarity)}</span><strong>${esc(artTitle(a))}</strong><small class="muted">${esc(a.artist)} · ${esc(a.date)}</small></div>
+  </div>`;
+}
+
 function visual(s, animate) {
   const g = paul.grid;
   if (s <= 3) {
@@ -130,6 +148,7 @@ function visual(s, animate) {
   }
   if (s === 4) return `<div id="tour-day" class="tour-day"></div>`;
   if (s === 5) return curve();
+  if (s === 6) return artReveal();
   return `<div class="tour-end">${icon('logo')}<span class="wordmark">Eight Pillars</span></div>`;
 }
 

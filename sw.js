@@ -1,6 +1,11 @@
 // Service worker : met l'appli en cache pour qu'elle marche hors ligne.
 // Changer CACHE quand la liste des fichiers change.
-const CACHE = 'eight-pillars-v1';
+// Les tableaux (art/) vont dans un cache à part, ART_CACHE : une image n'y entre qu'une fois tirée
+// (l'appli la demande à ce moment-là) ; seule l'image de la présentation est mise en cache d'office.
+const CACHE = 'eight-pillars-v2';
+// Changer le numéro si des fichiers de art/ sont remplacés (l'appli remet alors en cache ceux qui sont tirés).
+const ART_CACHE = 'eight-pillars-art-1';
+const TOUR_ART = 'art/vermeer-street.webp';
 const ASSETS = [
   './',
   'index.html',
@@ -21,6 +26,11 @@ const ASSETS = [
   'js/views/today.js',
   'js/views/grid.js',
   'js/views/progress.js',
+  'js/views/collection.js',
+  'js/cards.js',
+  'js/catalog.js',
+  'js/art-text.js',
+  'js/art.js',
   'icons/icon.svg',
   'icons/icon-192.png',
   'icons/icon-512.png',
@@ -32,14 +42,21 @@ const ASSETS = [
 const ABS = new Set(ASSETS.map((a) => new URL(a, self.location).href));
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS.map((a) => new Request(a, { cache: 'reload' })))).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches
+      .open(CACHE)
+      .then((c) => c.addAll(ASSETS.map((a) => new Request(a, { cache: 'reload' }))))
+      .then(() => caches.open(ART_CACHE))
+      .then((c) => c.add(TOUR_ART).catch(() => {}))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('eight-pillars-') && k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('eight-pillars-') && k !== CACHE && k !== ART_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -50,6 +67,22 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin) return;
+  // Tableaux : fichiers qui ne changent pas, servis depuis le cache s'ils y sont.
+  if (/\/art\/[^/]+\.webp$/.test(url.pathname)) {
+    e.respondWith(
+      caches.open(ART_CACHE).then((c) =>
+        c.match(req, { ignoreSearch: true }).then(
+          (hit) =>
+            hit ||
+            fetch(new Request(req, { cache: 'no-cache' })).then((res) => {
+              if (res.ok) c.put(req, res.clone());
+              return res;
+            })
+        )
+      )
+    );
+    return;
+  }
   e.respondWith(
     (async () => {
       const cache = await caches.open(CACHE);
