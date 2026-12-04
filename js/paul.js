@@ -2,6 +2,7 @@
 // veut finir major de sa promo. Contenu en EN / FR / ES et historique simulé.
 import { normGrid, plannedFor } from './model.js';
 import { todayStr, shiftDay, prng } from './util.js';
+import { mondayOf } from './cards.js';
 
 const EV = [0, 1, 2, 3, 4, 5, 6];
 const WK = [1, 2, 3, 4, 5];
@@ -110,7 +111,36 @@ export function buildPaul(lang) {
   // Aujourd'hui : la matinée est faite.
   const planned = plannedFor(grid, today);
   days[today] = { planned, done: planned.filter((_, k) => k % 3 !== 2), note: '' };
-  return { grid, days };
+  return { grid, days, cards: paulCards(today), clicks: [] };
+}
+
+// Les cartes de Paul : trois tableaux déjà gagnés et huit images en cours.
+// Les morceaux marqués ont été gagnés les semaines précédentes.
+const PAUL_IMG = ['hokusai-redfuji', 'gabriel-windmill', 'vermeer-street', 'hiroshige-kanbara', 'avercamp-skaters', 'ruisdael-windmill', 'renoir-seashore', 'degas-dance'];
+const PAUL_WON = ['11011101', '10100100', '11101110', '01000100', '10110100', '00101010', '10000000', '11010110'];
+const PAUL_OWNED = [
+  { id: 'eakins-net', p: 6, w: 4, perfect: false },
+  { id: 'cezanne-cards', p: 0, w: 3, perfect: true },
+  { id: 'bonheur-horsefair', p: 2, w: 1, perfect: false },
+];
+export function paulCards(today = todayStr()) {
+  const cur = mondayOf(today);
+  const wk = (n) => shiftDay(cur, -7 * n);
+  return {
+    v: 1,
+    from: shiftDay(today, -35),
+    settled: cur,
+    pillars: PAUL_IMG.map((img, p) => ({
+      img,
+      won: [...PAUL_WON[p]].map((c, a) => (c === '1' ? wk(1 + ((a + p) % 3)) : null)),
+      missed: p % 2 === 1,
+      bonus: p === 0 ? 1 : 0,
+      neg: 0,
+      started: wk(4),
+    })),
+    owned: PAUL_OWNED.map((o) => ({ id: o.id, p: o.p, at: shiftDay(wk(o.w), 6), perfect: o.perfect })),
+    log: PAUL_OWNED.map((o) => ({ k: 'card', id: o.id, p: o.p, at: shiftDay(wk(o.w), 6) })),
+  };
 }
 
 // Les 6 actions que l'on coche pendant la présentation.

@@ -6,6 +6,8 @@ import { t, freqLabel } from '../i18n.js';
 import { esc, todayStr, reducedMotion } from '../util.js';
 import { icon } from '../icons.js';
 import { openEditor } from '../editor.js';
+import { piece, rarLabel } from '../art.js';
+import { artOf } from '../cards.js';
 
 export const desktopMQ = matchMedia('(min-width: 900px)');
 const ui = { zoom: null };
@@ -18,7 +20,8 @@ const pname = (g, i) => g.pillars[i].name.trim() || t('grid.pillar', i + 1);
 const ORDER = [4, 0, 1, 2, 3, 5, 6, 7, 8];
 
 // Une case de la grille (bloc b, case c).
-function cell(g, b, c, doneToday) {
+function cell(d, b, c, doneToday) {
+  const g = d.grid;
   if (b === 4 && c === 4) {
     const tx = g.goal.trim();
     return `<button class="cell goal${tx ? '' : ' empty'}" data-k="goal"><span class="tx">${tx ? esc(tx) : t('grid.goal')}</span></button>`;
@@ -26,7 +29,11 @@ function cell(g, b, c, doneToday) {
   if (b === 4 || c === 4) {
     const p = POS.indexOf(b === 4 ? c : b);
     const tx = g.pillars[p].name.trim();
-    return `<button class="cell pillar${tx ? '' : ' empty'}" data-k="pillar" data-p="${p}"><span class="tx">${tx ? esc(tx) : t('grid.pillar', p + 1)}</span></button>`;
+    // Case du pilier dans son bloc : cadre de rareté du tableau en cours et nombre de morceaux gagnés.
+    const q = b !== 4 && d.cards.pillars[p];
+    const art = q && artOf(q.img);
+    const badge = art ? `<span class="pc-n num" title="${esc(rarLabel(art.rarity))}">${q.won.filter(Boolean).length}/8</span>` : '';
+    return `<button class="cell pillar${tx ? '' : ' empty'}${art ? ' framed rar-' + art.rarity : ''}" data-k="pillar" data-p="${p}"><span class="tx">${tx ? esc(tx) : t('grid.pillar', p + 1)}</span>${badge}</button>`;
   }
   const p = POS.indexOf(b);
   const a = POS.indexOf(c);
@@ -35,15 +42,17 @@ function cell(g, b, c, doneToday) {
   if (!tx)
     return `<button class="cell action empty" data-k="action" data-p="${p}" data-a="${a}" aria-label="${esc(t('grid.addTo', pname(g, p)))}"><span class="plus">+</span></button>`;
   const done = doneToday.has(idOf(p, a));
-  return `<button class="cell action${done ? ' done' : ''}" data-k="action" data-p="${p}" data-a="${a}"><span class="tx">${esc(tx)}</span><span class="fq">${esc(freqLabel(x.d))}</span></button>`;
+  const pz = piece(d, p, a);
+  return `<button class="cell action${done ? ' done' : ''}${pz ? ' has-pz' : ''}" data-k="action" data-p="${p}" data-a="${a}">${pz}<span class="tx">${esc(tx)}</span><span class="fq">${esc(freqLabel(x.d))}</span></button>`;
 }
 
-function block(g, b, doneToday) {
-  return `<div class="blk${b === 4 ? ' center' : ''}">${Array.from({ length: 9 }, (_, c) => cell(g, b, c, doneToday)).join('')}</div>`;
+function block(d, b, doneToday) {
+  return `<div class="blk${b === 4 ? ' center' : ''}">${Array.from({ length: 9 }, (_, c) => cell(d, b, c, doneToday)).join('')}</div>`;
 }
 
 // Carte de bloc pour la vue d'ensemble (téléphone).
-function blockCard(g, b) {
+function blockCard(d, b) {
+  const g = d.grid;
   if (b === 4) {
     const tx = g.goal.trim();
     return `<button class="bcard center" data-k="zoom" data-b="4" aria-label="${esc(t('grid.center'))}">
@@ -52,8 +61,15 @@ function blockCard(g, b) {
   const p = POS.indexOf(b);
   const pil = g.pillars[p];
   const n = pil.actions.filter((a) => a.t.trim()).length;
-  const mini = POS.map((c, i) => `<i class="${pil.actions[i].t.trim() ? 'f' : ''}" style="grid-area:${Math.floor(c / 3) + 1}/${(c % 3) + 1}"></i>`).join('');
-  return `<button class="bcard" data-k="zoom" data-b="${b}">
+  const q = d.cards.pillars[p];
+  const art = artOf(q.img);
+  // Morceaux gagnés : nets dans la miniature ; les autres restent des cases grises.
+  const mini = POS.map((c, i) => {
+    const area = `grid-area:${Math.floor(c / 3) + 1}/${(c % 3) + 1}`;
+    if (art && q.won[i]) return `<i class="f won" style="${area}">${piece(d, p, i, 'pz')}</i>`;
+    return `<i class="${pil.actions[i].t.trim() ? 'f' : ''}" style="${area}"></i>`;
+  }).join('');
+  return `<button class="bcard${art ? ' framed rar-' + art.rarity : ''}" data-k="zoom" data-b="${b}">
     <span class="mini" aria-hidden="true">${mini}<b style="grid-area:2/2"></b></span>
     <span class="bc-name${pil.name.trim() ? '' : ' empty'}">${esc(pname(g, p))}</span>
     <span class="bc-n num">${t('grid.filled', n)}</span></button>`;
@@ -65,12 +81,12 @@ export function renderGrid(root) {
   const doneToday = new Set(dayView(d, todayStr()).done);
   if (desktopMQ.matches) {
     root.innerHTML = `<div class="grid-view desk"><p class="muted hint">${t('grid.hintCells')}</p>
-      <div class="mandala">${Array.from({ length: 9 }, (_, b) => block(g, b, doneToday)).join('')}</div></div>`;
+      <div class="mandala">${Array.from({ length: 9 }, (_, b) => block(d, b, doneToday)).join('')}</div></div>`;
     return;
   }
   if (ui.zoom === null) {
     root.innerHTML = `<div class="grid-view"><p class="muted hint">${t('grid.hintBlocks')}</p>
-      <div class="board">${Array.from({ length: 9 }, (_, b) => blockCard(g, b)).join('')}</div></div>`;
+      <div class="board">${Array.from({ length: 9 }, (_, b) => blockCard(d, b)).join('')}</div></div>`;
     return;
   }
   const b = ui.zoom;
@@ -81,7 +97,7 @@ export function renderGrid(root) {
       <span class="zoom-nav"><button class="icon-btn" data-k="step" data-d="-1" aria-label="${t('grid.prevBlock')}">${icon('left')}</button><button class="icon-btn" data-k="step" data-d="1" aria-label="${t('grid.nextBlock')}">${icon('right')}</button></span>
     </div>
     <h2 class="zoom-t">${esc(title)}</h2>
-    <div class="zoom-grid">${block(g, b, doneToday)}</div>
+    <div class="zoom-grid">${block(d, b, doneToday)}</div>
     <p class="muted hint">${t('grid.hintCells')}</p></div>`;
 }
 

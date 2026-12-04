@@ -10,9 +10,14 @@ import { initSettings, openSettings, refreshSettings, readFile } from './setting
 import { initTour, openTour, refreshTour } from './tour.js';
 import { buildPaul } from './paul.js';
 import { toast } from './toast.js';
+import { renderCollection, renderCredits } from './views/collection.js';
+import { showCardWon, prefetchArt, currentArtIds, artTitle } from './art.js';
+import { artOf } from './cards.js';
 
-const VIEWS = ['today', 'grid', 'progress'];
-const RENDER = { today: renderToday, grid: renderGrid, progress: renderProgress };
+const VIEWS = ['today', 'grid', 'progress', 'collection', 'credits'];
+const RENDER = { today: renderToday, grid: renderGrid, progress: renderProgress, collection: renderCollection, credits: renderCredits };
+// Collection et crédits s'ouvrent depuis Progrès : c'est cet onglet qui reste allumé.
+const TAB_OF = { collection: 'progress', credits: 'progress' };
 let view = 'today';
 const main = $('#view');
 
@@ -30,7 +35,7 @@ function applyLang(l) {
 
 function paintChrome() {
   $$('.tabbar [data-v]').forEach((b) => {
-    const on = b.dataset.v === view;
+    const on = b.dataset.v === (TAB_OF[view] || view);
     b.setAttribute('aria-current', on ? 'page' : 'false');
     b.querySelector('.tab-l').textContent = t('tab.' + b.dataset.v);
   });
@@ -97,7 +102,8 @@ $('#demo-banner').addEventListener('click', (e) => {
 });
 addEventListener('popstate', () => go(location.hash.slice(1), { push: false }));
 
-store.subscribe((kind) => {
+store.subscribe((kind, ev) => {
+  if (kind === 'cards') return onCards(ev);
   if (kind === 'note') return;
   if (kind === 'toggle' && view === 'today') return; // la vue s'est mise à jour elle-même
   render();
@@ -141,6 +147,25 @@ initTour({
   },
 });
 
+// Événements des cartes : morceau gagné pour de bon, carte gagnée, carte perdue, nouveau tirage.
+function onCards(ev) {
+  const d = store.data();
+  const draws = ev.filter((e) => e.k === 'draw').map((e) => e.id);
+  if (draws.length) prefetchArt(draws);
+  const won = ev.filter((e) => e.k === 'card');
+  const lost = ev.filter((e) => e.k === 'lost');
+  const pieces = ev.filter((e) => e.k === 'piece');
+  lost.forEach((e) => toast(t('lost.toast', artTitle(artOf(e.id)))));
+  if (won.length) {
+    prefetchArt(won.map((e) => e.id));
+    showCardWon(won[won.length - 1], d, { onSee: () => go('collection') });
+  } else if (pieces.length && !lost.length) {
+    const p = pieces[pieces.length - 1].p;
+    toast(t('pc.toast', d.grid.pillars[p].name.trim() || t('grid.pillar', p + 1)));
+  }
+  if (won.length || lost.length || view === 'collection' || view === 'progress') render();
+}
+
 // Déposer un fichier de sauvegarde sur la page l'importe.
 addEventListener('dragover', (e) => e.preventDefault());
 addEventListener('drop', (e) => {
@@ -155,6 +180,16 @@ history.replaceState(null, '', '#' + view);
 render();
 document.documentElement.classList.add('ready');
 if (!store.prefs.tourDone) openTour();
+// Ce qui s'est passé depuis la dernière visite (semaines closes, carte perdue…), puis cache des images tirées.
+{
+  const ev = store.takeEvents().filter((e) => e.k !== 'piece');
+  if (ev.length && store.prefs.tourDone) onCards(ev);
+  prefetchArt(currentArtIds(store.data()));
+}
+// Au retour sur l'appli, un nouveau jour ou une nouvelle semaine a pu commencer.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') store.tick();
+});
 
 // Hors ligne : le service worker garde l'appli en cache.
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {

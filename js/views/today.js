@@ -4,6 +4,8 @@ import { dayView, score, countActions, pillarOf, actionOf } from '../model.js';
 import { t, fmtDate } from '../i18n.js';
 import { esc, sg, todayStr, shiftDay, debounce } from '../util.js';
 import { icon } from '../icons.js';
+import { piece, texStyle } from '../art.js';
+import { pieceState } from '../cards.js';
 
 const ui = { date: todayStr(), forget: null };
 export const resetToday = () => {
@@ -59,7 +61,7 @@ export function renderToday(root) {
           const on = dn.has(id);
           const lb = p.actions[actionOf(id)].t.trim() || t('today.removed');
           return `<button class="task${on ? ' on' : ''}" data-k="tg" data-id="${id}" aria-pressed="${on}">
-            <span class="box" aria-hidden="true">${icon('check')}</span><span class="task-t">${esc(lb)}</span><span class="pts num">${on ? '+1' : '−1'}</span></button>`;
+            <span class="box" aria-hidden="true">${icon('check')}</span>${label(d, id, lb)}${thumb(d, id)}<span class="pts num">${on ? '+1' : '−1'}</span></button>`;
         })
         .join('');
       return `<section class="card group"><header class="group-h"><h3>${esc(pname(g, i))}</h3><span class="num muted">${sg(pts)}</span></header>${rows}</section>`;
@@ -101,20 +103,40 @@ const saveNote = debounce((el) => {
   }
 }, 350);
 
+// Nom de l'action texturé par son morceau de tableau, et vignette du morceau (floue ou nette).
+function label(d, id, lb) {
+  const st = texStyle(d, pillarOf(id), actionOf(id));
+  return `<span class="task-t${st ? ' tex' : ''}" style="${st}">${esc(lb)}</span>`;
+}
+function thumb(d, id) {
+  const p = pillarOf(id);
+  const a = actionOf(id);
+  const st = pieceState(d, p, a);
+  if (!st) return '';
+  const tip = st.won ? t('pc.won') : st.idle ? t('pc.idle') : t('pc.label', st.k, st.n);
+  return `<span class="pzw" title="${esc(tip)}">${piece(d, p, a, 'pz')}<span class="vh">${esc(tip)}</span></span>`;
+}
+
 function repaintScore() {
   const w = document.getElementById('score-wrap');
   if (w) w.innerHTML = scoreCard(store.data());
 }
 
 // Cocher sans redessiner la page : la case s'anime, le score se met à jour.
-function toggle(b) {
-  store.toggleDone(ui.date, b.dataset.id);
+function toggle(b, at) {
+  store.toggleDone(ui.date, b.dataset.id, at);
   const fresh = document.querySelector(`.task[data-id="${b.dataset.id}"]`);
   if (fresh !== b) return; // la page a été redessinée (journée tout juste comptée)
   const on = !b.classList.contains('on');
   b.classList.toggle('on', on);
   b.setAttribute('aria-pressed', String(on));
   b.querySelector('.pts').textContent = on ? '+1' : '−1';
+  // Le morceau de tableau se met à jour (plus net, ou de nouveau flou si on décoche).
+  const d = store.data();
+  const tt = b.querySelector('.task-t');
+  tt.replaceWith(document.createRange().createContextualFragment(label(d, b.dataset.id, tt.textContent)));
+  const w = b.querySelector('.pzw');
+  if (w) w.outerHTML = thumb(d, b.dataset.id);
   const grp = b.closest('.group');
   const pts = [...grp.querySelectorAll('.task')].reduce((n, x) => n + (x.classList.contains('on') ? 1 : -1), 0);
   grp.querySelector('.group-h .num').textContent = sg(pts);
@@ -127,7 +149,15 @@ export function bindToday(root, { go, rerender }) {
     if (!b || !root.contains(b)) return;
     const k = b.dataset.k;
     if (k === 'go') go(b.dataset.v);
-    else if (k === 'tg') toggle(b); else if (k === 'prev') {
+    else if (k === 'tg') {
+      // Position du doigt dans la case (0…1), gardée pour la future carte de chaleur.
+      let at = null;
+      if (e.detail > 0 && e.clientX) {
+        const r = b.getBoundingClientRect();
+        at = { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
+      }
+      toggle(b, at);
+    } else if (k === 'prev') {
       ui.date = shiftDay(ui.date, -1);
       ui.forget = null;
       rerender();

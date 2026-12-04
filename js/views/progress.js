@@ -6,6 +6,8 @@ import { t } from '../i18n.js';
 import { esc, sg, todayStr, shiftDay } from '../util.js';
 import { drawCurve, sparkPath } from '../chart.js';
 import { icon } from '../icons.js';
+import { ART, ART_BY_ID } from '../catalog.js';
+import { mini3 } from '../art.js';
 
 const ui = { range: 30 };
 let ro = null;
@@ -19,7 +21,7 @@ export function renderProgress(root) {
   const g = d.grid;
   const all = series(d);
   if (!all.length) {
-    root.innerHTML = `<section class="empty-state card"><div class="empty-mark">${icon('progress')}</div><h2>${t('pr.emptyTitle')}</h2><p class="muted">${t('pr.emptyText')}</p><button class="btn primary" data-k="go" data-v="today">${t('pr.emptyBtn')}</button></section>`;
+    root.innerHTML = `<section class="empty-state card"><div class="empty-mark">${icon('progress')}</div><h2>${t('pr.emptyTitle')}</h2><p class="muted">${t('pr.emptyText')}</p><button class="btn primary" data-k="go" data-v="today">${t('pr.emptyBtn')}</button><button class="link col-link" data-k="go" data-v="collection">${t('pr.colOpen')}</button></section>`;
     return;
   }
   const from = ui.range ? shiftDay(todayStr(), -(ui.range - 1)) : '0000-00-00';
@@ -71,6 +73,7 @@ export function renderProgress(root) {
       <article class="card stat"><span class="eyebrow">${t('pr.rate')}</span><span class="mid num">${rate === null ? '—' : rate + '<small>%</small>'}</span><span class="muted small">${t('pr.rateSub')}</span></article>
       <article class="card stat streak${streak ? ' live' : ''}"><span class="eyebrow">${t('pr.streak')}</span>
         <span class="mid num">${streak ? `<span class="flame">${icon('flame')}</span>` : ''}${streak}</span><span class="muted small">${t('pr.best', best)}</span></article>
+      ${colCard(d)}
       <article class="card curve">
         <header class="curve-h"><span class="eyebrow">${t('pr.curve')}</span><div class="chips" role="group" aria-label="${t('pr.period')}">${chips}</div></header>
         <div class="fig"><svg id="curve" role="img" aria-label="${t('pr.chart')}"></svg></div>
@@ -85,6 +88,29 @@ export function renderProgress(root) {
   const paint = () => drawCurve(svg, rows.length ? rows : [last], { record: rec });
   ro = new ResizeObserver(paint);
   ro.observe(svg);
+}
+
+// Carte « Collection » : nombre de tableaux gagnés, dernière carte, tableau en cours le plus avancé.
+function colCard(d) {
+  const c = d.cards;
+  const last = c.owned.length ? ART_BY_ID[c.owned[c.owned.length - 1].id] : null;
+  let best = -1;
+  let bp = -1;
+  c.pillars.forEach((q, p) => {
+    const k = q.img ? q.won.filter(Boolean).length : -1;
+    if (k > best) {
+      best = k;
+      bp = p;
+    }
+  });
+  const thumb = last
+    ? `<img class="col-last" src="${last.file}" alt="" loading="lazy" decoding="async">`
+    : bp >= 0 ? mini3(d, bp, 'm3 col-m3') : '';
+  return `<button class="card stat col-card" data-k="go" data-v="collection">
+    <span class="eyebrow">${t('pr.collection')}</span>
+    <span class="col-row">${thumb}<span><span class="mid num">${c.owned.length}<small> / ${ART.length}</small></span><span class="muted small">${t('pr.colSub', c.owned.length, ART.length)}</span></span></span>
+    <span class="link">${t('pr.colOpen')}${icon('right')}</span>
+  </button>`;
 }
 
 export function bindProgress(root, { rerender }) {

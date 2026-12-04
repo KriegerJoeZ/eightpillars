@@ -1,0 +1,124 @@
+// Affichage des tableaux : morceaux flous ou nets, texte texturé, cartes, carte gagnée.
+import { ART_TEXT } from './art-text.js';
+import { pieceBg, texGuard, pieceState, artOf, cellOf, CENTER } from './cards.js';
+import { t, getLang, fmtDate } from './i18n.js';
+import { esc } from './util.js';
+
+export const ART_CACHE = 'eight-pillars-art-1'; // même nom que dans sw.js
+
+export const rarLabel = (r) => t('rar.' + r);
+const tx = (art, k) => {
+  const e = ART_TEXT[art.id];
+  return (e && (e[k][getLang()] || e[k].en)) || art.title;
+};
+export const artTitle = (art) => tx(art, 't');
+export const artInscr = (art) => tx(art, 'i');
+
+// Variables CSS d'un morceau selon son état : --b flou (0…1), --s saturation, --l luminosité.
+export function pieceVars(st) {
+  if (!st) return '';
+  if (st.won) return '--b:0;--s:1;--l:1';
+  if (st.idle) return '--b:1;--s:0;--l:.5';
+  return `--b:${st.blur.toFixed(3)};--s:${(0.2 + 0.6 * st.level).toFixed(2)};--l:${(0.75 + 0.25 * st.level).toFixed(2)}`;
+}
+
+// Morceau d'une action (p, a) : fond découpé + état de la semaine. Renvoie '' si pas d'image.
+export function piece(data, p, a, cls = 'pz') {
+  const q = data.cards && data.cards.pillars[p];
+  const art = q && artOf(q.img);
+  if (!art) return '';
+  const st = pieceState(data, p, a);
+  return `<span class="${cls}${st.won ? ' won' : ''}" style="${pieceBg(art, cellOf(a))};${pieceVars(st)}" aria-hidden="true"></span>`;
+}
+
+// Style du nom d'une action texturé par son morceau (background-clip:text) + garde-fou de lisibilité.
+export function texStyle(data, p, a) {
+  const q = data.cards && data.cards.pillars[p];
+  const art = q && artOf(q.img);
+  if (!art) return '';
+  const st = pieceState(data, p, a);
+  const sat = st.won ? 1.1 : st.idle ? 0 : 0.15 + 0.75 * st.level;
+  return `${pieceBg(art, cellOf(a))};${texGuard(art, cellOf(a))};--ts:${sat.toFixed(2)}`;
+}
+
+// Petite grille 3 × 3 du tableau en cours d'un pilier (le centre reste caché jusqu'à la fin).
+export function mini3(data, p, cls = 'm3') {
+  const q = data.cards.pillars[p];
+  const art = artOf(q.img);
+  if (!art) return `<span class="${cls} none" aria-hidden="true"></span>`;
+  const cells = Array.from({ length: 9 }, (_, c) => {
+    if (c === CENTER) return `<i class="m3c">?</i>`;
+    const a = [0, 1, 2, 3, null, 4, 5, 6, 7][c];
+    return `<i>${piece(data, p, a, 'pz')}</i>`;
+  }).join('');
+  return `<span class="${cls} rar-${art.rarity}" aria-hidden="true">${cells}</span>`;
+}
+
+// Carte complète (image, titre, auteur, date, musée, inscription, rareté).
+export function cardHTML(art, { at = null, big = false } = {}) {
+  return `<article class="acard rar-${art.rarity}${big ? ' acard-lg' : ''}" style="--dom:${art.color}">
+    <div class="acard-img"><img src="${art.file}" alt="${esc(artTitle(art))} — ${esc(art.artist)}" loading="lazy" decoding="async" width="${art.w}" height="${art.h}"></div>
+    <div class="acard-meta">
+      <span class="rar-tag">${rarLabel(art.rarity)}</span>
+      <h3>${esc(artTitle(art))}</h3>
+      <p class="acard-by">${esc(art.artist)} · ${esc(art.date)}</p>
+      <p class="acard-mus muted">${esc(art.museum)}</p>
+      <p class="acard-ins">${esc(artInscr(art))}</p>
+      ${at ? `<p class="acard-at muted">${t('col.won', fmtDate(at, { day: 'numeric', month: 'long', year: 'numeric' }))}</p>` : ''}
+    </div>
+  </article>`;
+}
+
+// Les images ne sont mises en cache qu'une fois tirées (ou gagnées).
+export function prefetchArt(ids) {
+  if (!('caches' in window) || !/^https?:$/.test(location.protocol)) return;
+  const urls = [...new Set(ids)].map((id) => artOf(id)).filter(Boolean).map((a) => new URL(a.file, location.href).href);
+  caches
+    .open(ART_CACHE)
+    .then((c) =>
+      Promise.all(
+        urls.map((u) =>
+          c.match(u).then((hit) => hit || fetch(u, { cache: 'no-cache' }).then((r) => r.ok && c.put(u, r)))
+        )
+      )
+    )
+    .catch(() => {});
+}
+export function currentArtIds(data) {
+  const c = data.cards;
+  return c ? [...c.pillars.map((q) => q.img).filter(Boolean), ...c.owned.map((x) => x.id)] : [];
+}
+
+// Fenêtre « Carte gagnée ».
+let wonDlg;
+export function showCardWon(ev, data, { onSee } = {}) {
+  const art = artOf(ev.id);
+  if (!art) return;
+  if (!wonDlg) {
+    wonDlg = document.createElement('dialog');
+    wonDlg.className = 'won-dlg';
+    wonDlg.setAttribute('aria-labelledby', 'won-t');
+    document.body.appendChild(wonDlg);
+    wonDlg.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-k]');
+      if (e.target === wonDlg || (b && b.dataset.k === 'won-ok')) wonDlg.close();
+      else if (b && b.dataset.k === 'won-see') {
+        wonDlg.close();
+        if (wonDlg._see) wonDlg._see();
+      }
+    });
+  }
+  wonDlg._see = onSee;
+  const pil = data.grid.pillars[ev.p];
+  const pname = (pil && pil.name.trim()) || t('grid.pillar', ev.p + 1);
+  const next = artOf(data.cards.pillars[ev.p].img);
+  wonDlg.innerHTML = `<div class="won-in">
+    <header><span class="eyebrow">${esc(t('won.sub', pname))}</span><h2 id="won-t">${t('won.title')}</h2></header>
+    ${cardHTML(art, { big: true })}
+    ${ev.perfect ? `<p class="won-note">${t('won.perfect')}</p>` : ''}
+    ${next ? `<p class="won-next muted"><span class="rar-dot rar-${next.rarity}"></span>${t('won.next', rarLabel(next.rarity))}</p>` : `<p class="won-next muted">${t('col.allDone')}</p>`}
+    <div class="row-btns"><button class="btn primary" data-k="won-see">${t('won.see')}</button><button class="btn ghost" data-k="won-ok">${t('won.ok')}</button></div>
+  </div>`;
+  if (!wonDlg.open) wonDlg.showModal();
+  wonDlg.querySelector('[data-k="won-ok"]').focus({ preventScroll: true });
+}
