@@ -180,7 +180,7 @@ function tile(d, b, cx) {
   }
   const p = POS.indexOf(b);
   const tx = g.pillars[p].name.trim();
-  return `<button class="ptile metal${tx ? '' : ' empty'}" data-k="zoom" data-b="${b}" data-p="${p}">${R ? heat(R.p(p)) : ''}<span class="tx">${esc(tx || guideQ(p))}</span></button>`;
+  return `<button class="ptile${tx ? '' : ' empty'}" data-k="zoom" data-b="${b}" data-p="${p}">${R ? heat(R.p(p)) : ''}<span class="tx">${esc(tx || guideQ(p))}</span></button>`;
 }
 
 // Barre du haut : changer de niveau à gauche, interrupteur « Réussite » à droite.
@@ -410,30 +410,16 @@ export function bindGrid(root, { rerender }) {
       return;
     }
     if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 10) cancel();
-    // Reflet métallique : un dégradé brossé suit le doigt ou la souris sur la case du pilier.
-    const tl = e.target.closest && e.target.closest('.ptile.metal');
-    if (tl) {
-      const b = tl.getBoundingClientRect();
-      const x = (e.clientX - b.left) / b.width;
-      const y = (e.clientY - b.top) / b.height;
-      tl.style.setProperty('--mx', `${(x * 100).toFixed(1)}%`);
-      tl.style.setProperty('--my', `${(y * 100).toFixed(1)}%`);
-      tl.style.setProperty('--ma', `${(100 + x * 50 - y * 20).toFixed(1)}deg`);
-      tl.classList.add('shine');
-    }
   });
   const up = (e) => {
     pts.delete(e.pointerId);
     if (pts.size < 2) pinch0 = 0;
     cancel();
-    if (e.pointerType !== 'mouse') root.querySelectorAll('.ptile.shine').forEach((x) => x.classList.remove('shine'));
   };
   // Écouté sur toute la page : la vue peut se redessiner pendant le geste (le doigt levé ne
   // tomberait alors plus dans la grille).
   ['pointerup', 'pointercancel'].forEach((n) => document.addEventListener(n, up));
   root.addEventListener('pointerout', (e) => {
-    const tl = e.target.closest && e.target.closest('.ptile.shine');
-    if (tl && !tl.contains(e.relatedTarget)) tl.classList.remove('shine');
     if (!root.contains(e.relatedTarget)) cancel();
   });
   root.addEventListener('contextmenu', (e) => {
