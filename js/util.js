@@ -55,3 +55,6 @@ export function prng(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+// Texte avec *mots mis en avant* (même écriture que la présentation de Paul) : échappé, puis <em>.
+export const rich = (s) => esc(s).replace(/\*([^*]+)\*/g, '<em>$1</em>');

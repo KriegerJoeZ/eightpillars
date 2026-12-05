@@ -195,6 +195,16 @@ p {
     animation: lg-pulse 1.4s ease-in-out infinite alternate;
   }
 }
+/* Version lente (création guidée) : même construction bloc par bloc, deux fois plus posée. */
+.logo.loop.slow rect {
+  animation-duration: 5.6s;
+  animation-delay: calc(var(--i) * 260ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .logo.loop.slow {
+    animation: none;
+  }
+}
 @keyframes lg-pulse {
   from {
     opacity: 0.35;
@@ -2784,12 +2794,65 @@ dialog {
 .su-body::-webkit-scrollbar {
   display: none;
 }
-.su-q {
+/* Une phrase qui explique, comme dans la présentation de Paul (pas de gros titre). */
+.su-lead {
+  margin: 4px 0 2px;
+  font-size: 19px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+.su-lead em {
+  font-style: italic;
+  font-weight: 600;
+  color: var(--text);
+}
+.g-add .su-lead {
   margin: 0;
-  font-size: 23px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-  line-height: 1.25;
+  font-size: 17px;
+}
+/* Consignes centrées dans la barre du champ, qui disparaissent quand on écrit. */
+.setup input.su-c:placeholder-shown {
+  text-align: center;
+}
+.setup input::placeholder,
+.setup textarea::placeholder {
+  color: var(--mute);
+  opacity: 1;
+}
+.su-date {
+  position: relative;
+  display: block;
+  margin-top: 6px;
+}
+.su-date span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  color: var(--mute);
+  pointer-events: none;
+  opacity: 0;
+}
+.su-date.empty:not(:focus-within) span {
+  opacity: 1;
+}
+.su-date.empty:not(:focus-within) input {
+  color: transparent;
+}
+.su-date.empty:not(:focus-within) input::-webkit-datetime-edit {
+  opacity: 0;
+}
+/* Étape « pourquoi » : le logo tourne lentement dans l'espace libre. */
+.su-logo {
+  flex: 1;
+  min-height: 120px;
+  display: grid;
+  place-items: center;
+}
+.su-logo .logo {
+  width: 104px;
+  height: 104px;
 }
 .setup textarea,
 .setup input[type='text'],
@@ -2818,13 +2881,6 @@ dialog {
 .setup input:focus {
   outline: none;
   border-color: var(--text-2);
-}
-.su-l {
-  display: grid;
-  gap: 6px;
-  margin-top: 4px;
-  font-size: 14.5px;
-  color: var(--text-2);
 }
 .su-ex {
   display: flex;
@@ -2872,10 +2928,6 @@ dialog {
   color: #e5484d;
   text-align: center;
 }
-.su-sub {
-  margin: -4px 0 4px;
-  font-size: 14.5px;
-}
 .su-pw {
   display: grid;
   gap: 10px;
@@ -2887,32 +2939,31 @@ dialog {
 .su-addb {
   justify-self: end;
 }
-.su-count {
-  margin: 4px 0 0;
-  font-size: 13px;
-}
 .su-chips {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  display: grid;
+  gap: 6px;
 }
 .su-chip {
-  min-height: 38px;
-  padding: 6px 12px 6px 14px;
-  display: inline-flex;
+  width: 100%;
+  min-height: 40px;
+  padding: 7px 14px 7px 16px;
+  display: flex;
   align-items: center;
-  gap: 8px;
-  border-radius: 999px;
+  justify-content: space-between;
+  gap: 10px;
+  border-radius: var(--r-sm);
   background: var(--inv-bg);
   color: var(--inv-text);
   font-size: 14.5px;
   font-weight: 600;
   text-align: left;
+  overflow-wrap: anywhere;
 }
 .su-chip .ic {
+  flex: none;
   width: 15px;
   height: 15px;
   opacity: 0.55;

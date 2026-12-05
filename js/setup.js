@@ -6,8 +6,8 @@
 import * as store from './store.js';
 import { t, getLang, fmtDate } from './i18n.js';
 import { POS } from './model.js';
-import { esc } from './util.js';
-import { icon } from './icons.js';
+import { esc, rich } from './util.js';
+import { icon, logo } from './icons.js';
 import { guideGoal, guideQ, guidePillarNames } from './guide.js';
 import { composeHTML, mountCompose } from './compose.js';
 import { paulGrid } from './paul.js';
@@ -69,6 +69,18 @@ export function initSetup(h) {
   });
   // Chaque champ s'enregistre dès qu'on le quitte.
   dlg.addEventListener('change', (e) => saveField(e.target));
+  // Champ date : « Pour quand ? » centré tant qu'aucune date n'est choisie ; un toucher ouvre le calendrier.
+  dlg.addEventListener('input', (e) => {
+    if (e.target.type === 'date') e.target.parentElement.classList.toggle('empty', !e.target.value);
+  });
+  dlg.addEventListener('click', (e) => {
+    const d = e.target.closest('.su-date input');
+    if (d && d.showPicker) {
+      try {
+        d.showPicker();
+      } catch (err) {}
+    }
+  });
   dlg.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.target.matches('input')) {
       e.preventDefault();
@@ -163,8 +175,7 @@ function paintPillars(added = false) {
   const chips = g.pillars
     .map((p, i) => (p.name.trim() ? `<li><button type="button" class="su-chip" data-k="su-p" data-p="${i}" aria-label="${esc(t('ed.pillarTitle', i + 1))} · ${esc(p.name)}">${esc(p.name)}${icon('note')}</button></li>` : ''))
     .join('');
-  w.innerHTML = `${full ? '' : `<div class="su-add">${composeHTML({ id: 'su-px', max: 80, rows: 2, label: t('su.pillarsT') })}<button type="button" class="btn primary su-addb" data-k="add">${icon('plus')}${t('su.add')}</button></div>`}
-    <p class="su-count muted" aria-live="polite">${t('su.count', n)}</p>
+  w.innerHTML = `${full ? '' : `<div class="su-add">${composeHTML({ id: 'su-px', max: 80, rows: 2, label: t('su.pillarsL').replace(/\*/g, '') })}<button type="button" class="btn primary su-addb" data-k="add">${icon('plus')}${t('su.add')}</button></div>`}
     <ul class="su-chips">${chips}</ul>`;
   comp = full ? null : mountCompose(w, pillarHints(g), { onEnter: addPillar });
   const nb = dlg.querySelector('[data-k="done"]');
@@ -210,18 +221,18 @@ function paintMini() {
 function body(g) {
   const L = P();
   if (step === 0)
-    return `<h2 id="su-t" class="su-q">${t('su.goalQ')}</h2>
+    return `<p id="su-t" class="su-lead">${rich(t('su.goalL'))}</p>
       <textarea data-f="goal" rows="2" maxlength="200" placeholder="${esc(guideGoal())}">${esc(g.goal)}</textarea>
       ${ex(paul.goal)}
-      <label class="su-l">${t('su.date')}<input type="date" data-f="date" value="${esc(g.date)}"></label>
-      <label class="su-l">${t('su.sign')}<input type="text" data-f="sign" maxlength="200" value="${esc(g.sign)}"></label>
+      <label class="su-date${g.date ? '' : ' empty'}"><input type="date" data-f="date" value="${esc(g.date)}" aria-label="${esc(t('su.date'))}"><span aria-hidden="true">${t('su.date')}</span></label>
+      <input type="text" class="su-c" data-f="sign" maxlength="200" value="${esc(g.sign)}" placeholder="${esc(t('su.sign'))}" aria-label="${esc(t('su.sign'))}">
       ${ex(`${fmtDate(PAUL_DATE, { month: 'long', year: 'numeric' })} · ${L.sign}`)}`;
   if (step === 1)
-    return `<h2 id="su-t" class="su-q">${t('su.whyQ')}</h2>
+    return `<p id="su-t" class="su-lead">${rich(t('su.whyL'))}</p>
       <input type="text" data-f="why" maxlength="300" value="${esc(g.why)}" aria-labelledby="su-t">
-      ${ex(L.why)}`;
-  return `<h2 id="su-t" class="su-q">${t('su.pillarsT')}</h2>
-    <p class="su-sub muted">${t('su.pillarsSub')}</p>
+      ${ex(L.why)}
+      <div class="su-logo">${logo('loop slow')}</div>`;
+  return `<p id="su-t" class="su-lead">${rich(t('su.pillarsL'))}</p>
     <div id="su-pw" class="su-pw"></div>`;
 }
 

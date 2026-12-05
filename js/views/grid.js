@@ -13,7 +13,7 @@
 import * as store from '../store.js';
 import { POS, idOf, dayView, actionRates, ALL_DAYS } from '../model.js';
 import { t, freqLabel, WEEK_ORDER, dayLong } from '../i18n.js';
-import { esc, todayStr, reducedMotion } from '../util.js';
+import { esc, rich, todayStr, reducedMotion } from '../util.js';
 import { toast } from '../toast.js';
 import { icon } from '../icons.js';
 import { openEditor } from '../editor.js';
@@ -74,8 +74,8 @@ function adder(d, b) {
   const P = d.grid.pillars[p];
   if (ui.draft.b !== b) ui.draft = { b, t: '', d: ALL_DAYS.slice() };
   if (!P.name.trim())
-    return `<section class="g-add" aria-labelledby="g-add-t"><h3 id="g-add-t" class="eyebrow">${t('gr.namePillar', p + 1)}</h3>
-      ${composeHTML({ id: 'g-px', max: 80, value: ui.draft.t, label: t('gr.namePillar', p + 1) })}
+    return `<section class="g-add" aria-labelledby="g-add-t"><p id="g-add-t" class="su-lead">${rich(t('gr.pillarL'))}</p>
+      ${composeHTML({ id: 'g-px', max: 80, value: ui.draft.t, label: t('gr.pillarL').replace(/\*/g, '') })}
       <div class="g-add-row"><span></span><button type="button" class="btn primary" data-k="g-addp">${icon('plus')}${t('su.add')}</button></div></section>`;
   const n = P.actions.filter((x) => x.t.trim()).length;
   if (n >= 8) return '';
@@ -84,8 +84,9 @@ function adder(d, b) {
     const on = ui.draft.d.includes(x);
     return `<button type="button" class="day-pill${on ? ' on' : ''}" data-k="g-day" data-d="${x}" aria-pressed="${on}" aria-label="${esc(dayLong(x))}">${L[i]}</button>`;
   }).join('');
-  return `<section class="g-add" aria-labelledby="g-add-t"><h3 id="g-add-t" class="eyebrow">${t('gr.newAct')} <span class="num">${n}/8</span></h3>
-    ${composeHTML({ id: 'g-ax', max: 160, value: ui.draft.t, label: t('gr.newAct') })}
+  const nm = P.name.trim().replace(/\*/g, '');
+  return `<section class="g-add" aria-labelledby="g-add-t"><p id="g-add-t" class="su-lead">${rich(t('gr.actL', nm))}</p>
+    ${composeHTML({ id: 'g-ax', max: 160, value: ui.draft.t, label: t('gr.actL', nm).replace(/\*/g, '') })}
     <div class="g-add-row"><div class="g-days" role="group" aria-label="${esc(t('ed.days'))}">${pills}</div><button type="button" class="btn primary" data-k="g-adda">${icon('plus')}${t('su.add')}</button></div></section>`;
 }
 function mountAdder(root, d) {
