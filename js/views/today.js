@@ -1,11 +1,9 @@
-// Onglet « Aujourd'hui » : score du jour, actions prévues groupées par pilier, journal.
+// Onglet « Aujourd'hui » : diagramme du jour, actions prévues groupées par pilier, note.
 import * as store from '../store.js';
-import { dayView, score, countActions, pillarOf, actionOf } from '../model.js';
+import { dayView, countActions, pillarOf, actionOf } from '../model.js';
 import { t, fmtDate } from '../i18n.js';
-import { esc, sg, todayStr, shiftDay, debounce } from '../util.js';
+import { esc, todayStr, shiftDay, debounce, reducedMotion } from '../util.js';
 import { icon } from '../icons.js';
-import { piece, texStyle } from '../art.js';
-import { pieceState } from '../cards.js';
 import { toggleRules } from './collection.js';
 
 const ui = { date: todayStr(), forget: null, note: null };
@@ -16,26 +14,118 @@ export const resetToday = () => {
 
 const pname = (g, i) => g.pillars[i].name.trim() || t('grid.pillar', i + 1);
 
-function scoreCard(d) {
+// --- Diagramme du jour ---
+// Un cercle découpé en parts, une par pilier (comme une orange vue de dessus, centre creux).
+// Chaque part se remplit du centre vers l'extérieur : actions faites ÷ actions prévues ce jour.
+// Au centre, le nombre d'actions faites. Le score +1/−1 n'est plus affiché ici (il nourrit la courbe).
+const R0 = 42; // rayon du creux
+const R1 = 124; // rayon extérieur
+const GAP = 6; // espace entre les parts (px)
+const RND = 5; // arrondi des coins (trait de même couleur)
+const shown = (g) => g.pillars.map((p, i) => (p.name.trim() || p.actions.some((a) => a.t.trim()) ? i : -1)).filter((i) => i >= 0);
+
+// Part annulaire entre les rayons r0 et r1, de l'angle a0 à a1 (radians, 0 = en haut).
+function sector(a0, a1, r0, r1) {
+  const inset = RND / 2; // le trait arrondi déborde d'autant : on rentre la forme
+  r0 += inset;
+  r1 -= inset;
+  if (r1 <= r0 + 0.5) r1 = r0 + 0.5;
+  const pad = (r) => (GAP / 2 + inset) / r;
+  const pt = (a, r) => `${(Math.sin(a) * r).toFixed(2)} ${(-Math.cos(a) * r).toFixed(2)}`;
+  const o0 = a0 + pad(r1), o1 = a1 - pad(r1);
+  const i0 = a0 + pad(r0), i1 = a1 - pad(r0);
+  const big = (x, y) => (y - x > Math.PI ? 1 : 0);
+  if (o1 <= o0 || i1 <= i0) return '';
+  return `M${pt(o0, r1)}A${r1} ${r1} 0 ${big(o0, o1)} 1 ${pt(o1, r1)}L${pt(i1, r0)}A${r0} ${r0} 0 ${big(i0, i1)} 0 ${pt(i0, r0)}Z`;
+}
+const fillR = (f) => R0 + (R1 - R0) * f;
+// Nom court : le nom entier s'il est court, sinon son premier mot (coupé au besoin).
+function short(name) {
+  if (name.length <= 12) return name;
+  const w = name.split(/\s+/)[0];
+  return w.length <= 12 ? w : w.slice(0, 11) + "…";
+}
+function slices(d, date) {
+  const g = d.grid;
+  const v = dayView(d, date);
+  const dn = new Set(v.done);
+  return shown(g).map((i) => {
+    const ids = v.planned.filter((id) => pillarOf(id) === i);
+    const k = ids.filter((id) => dn.has(id)).length;
+    return { i, n: ids.length, k, f: ids.length ? k / ids.length : 0, name: short(pname(g, i)) };
+  });
+}
+
+function chart(d) {
+  const v = dayView(d, ui.date);
+  const sl = slices(d, ui.date);
+  const n = Math.max(1, sl.length);
+  const step = (2 * Math.PI) / n;
+  const parts = sl
+    .map((s, j) => {
+      const a0 = j * step;
+      const a1 = a0 + step;
+      const mid = a0 + step / 2;
+      const rl = (R0 + R1) / 2 + 8;
+      const x = (Math.sin(mid) * rl).toFixed(1);
+      const y = (-Math.cos(mid) * rl).toFixed(1);
+      const cls = s.n ? (s.f >= 1 ? ' full' : '') : ' idle';
+      return `<g class="sl${cls}" data-p="${s.i}"><path class="sl-bg" d="${sector(a0, a1, R0, R1)}"/><path class="sl-fg" d="${s.n && s.k ? sector(a0, a1, R0, fillR(s.f)) : ''}" data-f="${s.f}"/><text class="sl-t" x="${x}" y="${y}">${esc(s.name)}</text></g>`;
+    })
+    .join('');
+  return `<svg class="dial" viewBox="-130 -130 260 260" role="img" aria-label="${esc(t('today.chart', v.done.length, v.planned.length))}">
+    ${parts}<text class="dial-n" x="0" y="0">${v.done.length}</text></svg>`;
+}
+
+// Fait « se redresser » la part d'un pilier de son ancien remplissage au nouveau.
+const tweens = new Map();
+function animateSlices(root, d) {
+  const sl = slices(d, ui.date);
+  const n = Math.max(1, sl.length);
+  const step = (2 * Math.PI) / n;
+  const rm = reducedMotion();
+  sl.forEach((s, j) => {
+    const gEl = root.querySelector(`.dial .sl[data-p="${s.i}"]`);
+    if (!gEl) return;
+    const fg = gEl.querySelector('.sl-fg');
+    const from = +fg.dataset.f;
+    const to = s.f;
+    gEl.classList.toggle('full', s.n > 0 && to >= 1);
+    if (from === to) return;
+    fg.dataset.f = to;
+    const a0 = j * step;
+    const draw = (f) => fg.setAttribute('d', f > 0 ? sector(a0, a0 + step, R0, fillR(f)) : '');
+    cancelAnimationFrame(tweens.get(s.i));
+    if (rm) return draw(to);
+    const t0 = performance.now();
+    const dur = 520;
+    const ease = (x) => 1 - Math.pow(1 - x, 3);
+    const tick = (now) => {
+      const x = Math.min(1, (now - t0) / dur);
+      draw(from + (to - from) * ease(x));
+      if (x < 1) tweens.set(s.i, requestAnimationFrame(tick));
+    };
+    tweens.set(s.i, requestAnimationFrame(tick));
+  });
+  const v = dayView(d, ui.date);
+  const num = root.querySelector('.dial-n');
+  if (num && num.textContent !== String(v.done.length)) {
+    num.textContent = v.done.length;
+    if (!rm) num.animate([{ opacity: 0.2, transform: 'scale(.86)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'ease-out' });
+  }
+  const svg = root.querySelector('.dial');
+  if (svg) svg.setAttribute('aria-label', t('today.chart', v.done.length, v.planned.length));
+}
+
+// Interrupteur « journée comptée » : l'éteindre retire le jour de la courbe (après confirmation
+// s'il contient des cases cochées ou une note, qui seraient effacées).
+function status(d) {
   const date = ui.date;
   const v = dayView(d, date);
-  const s = score(v);
-  const miss = v.planned.length - v.done.length;
-  // Interrupteur « journée comptée » : l'éteindre retire le jour de la courbe (après confirmation
-  // s'il contient des cases cochées ou une note, qui seraient effacées).
   const on = !!v.rec;
-  const status =
-    ui.forget === date
-      ? `<div class="status"><span>${t('today.forgetQ')}</span><span class="row-btns"><button class="btn sm" data-k="forget2">${t('today.forgetYes')}</button><button class="btn sm ghost" data-k="forget0">${t('ed.cancel')}</button></span></div>`
-      : `<div class="status${on ? ' ok' : ''}"><span id="count-l"${on ? '' : ' class="muted"'}>${t(on ? 'today.counted' : 'today.notCounted')}</span><button class="switch" role="switch" aria-checked="${on}" aria-labelledby="count-l" data-k="count"><i></i></button></div>`;
-  const pct = v.planned.length ? v.done.length / v.planned.length : 0;
-  return `<div class="card score-card">
-    <div class="score-top"><span class="eyebrow">${t('today.score')}</span>
-      <svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle class="ring-bg" cx="18" cy="18" r="15.5"/><circle class="ring-fg" cx="18" cy="18" r="15.5" pathLength="100" style="stroke-dasharray:${(pct * 100).toFixed(1)} 100"/></svg></div>
-    <div class="big num" id="day-score">${sg(s)}</div>
-    <p class="muted counts">${t('today.counts', v.done.length, miss)}</p>
-    <div id="day-status">${status}</div>
-  </div>`;
+  if (ui.forget === date)
+    return `<div class="status confirm"><span>${t('today.forgetQ')}</span><span class="row-btns"><button class="btn sm" data-k="forget2">${t('today.forgetYes')}</button><button class="btn sm ghost" data-k="forget0">${t('ed.cancel')}</button></span></div>`;
+  return `<div class="status${on ? ' ok' : ''}"><span id="count-l"${on ? '' : ' class="muted"'}>${t(on ? 'today.counted' : 'today.notCounted')}</span><button class="switch" role="switch" aria-checked="${on}" aria-labelledby="count-l" data-k="count"><i></i></button></div>`;
 }
 
 export function renderToday(root) {
@@ -54,16 +144,15 @@ export function renderToday(root) {
     .map((p, i) => {
       const ids = v.planned.filter((id) => pillarOf(id) === i);
       if (!ids.length) return '';
-      const pts = ids.reduce((n, id) => n + (dn.has(id) ? 1 : -1), 0);
       const rows = ids
         .map((id) => {
           const on = dn.has(id);
           const lb = p.actions[actionOf(id)].t.trim() || t('today.removed');
           return `<button class="task${on ? ' on' : ''}" data-k="tg" data-id="${id}" aria-pressed="${on}">
-            <span class="box" aria-hidden="true">${icon('check')}</span>${label(d, id, lb)}${thumb(d, id)}<span class="pts num">${on ? '+1' : '−1'}</span></button>`;
+            <span class="box" aria-hidden="true">${icon('check')}</span><span class="task-t">${esc(lb)}</span></button>`;
         })
         .join('');
-      return `<section class="card group"><header class="group-h"><h3>${esc(pname(g, i))}</h3><span class="num muted">${sg(pts)}</span></header>${rows}</section>`;
+      return `<section class="card group"><h3 class="group-h">${esc(pname(g, i))}</h3><div class="group-l">${rows}</div></section>`;
     })
     .join('');
 
@@ -75,11 +164,11 @@ export function renderToday(root) {
       <button class="icon-btn" data-k="next" aria-label="${t('today.next')}" ${date >= today ? 'disabled' : ''}>${icon('right')}</button>
     </div>
     <div class="today-grid">
-      <div id="score-wrap" class="a-score">${scoreCard(d)}</div>
+      <div class="a-score"><div class="dial-wrap" id="dial-wrap">${chart(d)}</div></div>
       <div class="a-main">
         ${groups || `<p class="muted card pad">${t('today.none')}</p>`}
       </div>
-      ${journal(v, date)}
+      <div class="a-journal">${journal(v, date)}<div class="day-foot">${ui.note === date || (v.rec && v.rec.note) ? '' : `<button class="btn ghost note-btn" data-k="note-open">${icon('note')}<span>${t('today.addNote')}</span></button>`}<div id="day-status">${status(d)}</div></div></div>
     </div>
   </div>`;
 }
@@ -87,9 +176,8 @@ export function renderToday(root) {
 // Note du jour : un simple bouton, qui déroule le champ de texte (ouvert d'office s'il y a déjà une note).
 function journal(v, date) {
   const note = v.rec ? v.rec.note : '';
-  if (!note && ui.note !== date)
-    return `<button class="btn ghost wide note-btn a-journal" data-k="note-open">${icon('note')}<span>${t('today.addNote')}</span></button>`;
-  return `<div class="card journal a-journal">
+  if (!note && ui.note !== date) return '';
+  return `<div class="card journal">
         <label class="eyebrow" for="note">${t('today.journal')}</label>
         <textarea id="note" rows="4" maxlength="4000" placeholder="${esc(t('today.journalPh'))}">${esc(note)}</textarea>
         <span class="saved muted" id="note-saved" aria-live="polite"></span>
@@ -109,43 +197,30 @@ const saveNote = debounce((el) => {
   }
 }, 350);
 
-// Nom de l'action texturé par son morceau de tableau, et vignette du morceau (floue ou nette).
-function label(d, id, lb) {
-  const st = texStyle(d, pillarOf(id), actionOf(id));
-  return `<span class="task-t${st ? ' tex' : ''}" style="${st}">${esc(lb)}</span>`;
-}
-function thumb(d, id) {
-  const p = pillarOf(id);
-  const a = actionOf(id);
-  const st = pieceState(d, p, a);
-  if (!st) return '';
-  const tip = st.won ? t('pc.won') : st.idle ? t('pc.idle') : t('pc.label', st.k, st.n);
-  return `<span class="pzw" title="${esc(tip)}">${piece(d, p, a, 'pz')}<span class="vh">${esc(tip)}</span></span>`;
-}
-
 function repaintScore() {
-  const w = document.getElementById('score-wrap');
-  if (w) w.innerHTML = scoreCard(store.data());
+  const w = document.getElementById('day-status');
+  if (w) w.innerHTML = status(store.data());
 }
 
-// Cocher sans redessiner la page : la case s'anime, le score se met à jour.
-function toggle(b, at) {
+// Cocher sans redessiner la page : la case s'anime, la part du pilier se remplit en douceur.
+function toggle(root, b, at) {
+  // L'état d'avant est déjà dans le diagramme (data-f) : il sert de point de départ.
+  const oldDial = root.querySelector('.dial');
   store.toggleDone(ui.date, b.dataset.id, at);
   const fresh = document.querySelector(`.task[data-id="${b.dataset.id}"]`);
-  if (fresh !== b) return; // la page a été redessinée (journée tout juste comptée)
+  if (fresh !== b) {
+    // La page a été redessinée (journée tout juste comptée) : on rejoue la part depuis l'ancien état.
+    const w = root.querySelector('#dial-wrap');
+    if (w && oldDial) {
+      w.replaceChildren(oldDial);
+      animateSlices(root, store.data());
+    }
+    return;
+  }
   const on = !b.classList.contains('on');
   b.classList.toggle('on', on);
   b.setAttribute('aria-pressed', String(on));
-  b.querySelector('.pts').textContent = on ? '+1' : '−1';
-  // Le morceau de tableau se met à jour (plus net, ou de nouveau flou si on décoche).
-  const d = store.data();
-  const tt = b.querySelector('.task-t');
-  tt.replaceWith(document.createRange().createContextualFragment(label(d, b.dataset.id, tt.textContent)));
-  const w = b.querySelector('.pzw');
-  if (w) w.outerHTML = thumb(d, b.dataset.id);
-  const grp = b.closest('.group');
-  const pts = [...grp.querySelectorAll('.task')].reduce((n, x) => n + (x.classList.contains('on') ? 1 : -1), 0);
-  grp.querySelector('.group-h .num').textContent = sg(pts);
+  animateSlices(root, store.data());
   repaintScore();
 }
 
@@ -163,7 +238,7 @@ export function bindToday(root, { go, rerender }) {
         const r = b.getBoundingClientRect();
         at = { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
       }
-      toggle(b, at);
+      toggle(root, b, at);
     } else if (k === 'prev') {
       ui.date = shiftDay(ui.date, -1);
       ui.forget = null;

@@ -569,38 +569,6 @@ p {
 .a-journal {
   grid-area: journal;
 }
-.score-card {
-  padding: 18px 20px 16px;
-}
-.score-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.ring {
-  width: 34px;
-  height: 34px;
-  transform: rotate(-90deg);
-}
-.ring circle {
-  fill: none;
-  stroke-width: 3.2;
-}
-.ring-bg {
-  stroke: var(--surface-3);
-}
-.ring-fg {
-  stroke: var(--ok);
-  stroke-linecap: round;
-  transition: stroke-dasharray 0.5s var(--ease);
-}
-.score-card .big {
-  margin: 10px 0 6px;
-}
-.counts {
-  font-size: 14px;
-  margin: 0 0 12px;
-}
 .status {
   display: flex;
   flex-wrap: wrap;
@@ -635,18 +603,99 @@ p {
   stroke-width: 2.6;
 }
 .group {
-  padding: 6px 6px 6px;
+  padding: 6px 6px 8px;
 }
 .group-h {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 12px 6px;
-}
-.group-h h3 {
+  padding: 12px 12px 4px;
   font-size: 15px;
   font-weight: 650;
+}
+/* Les actions du jour, en retrait sous leur pilier. */
+.group-l {
+  padding-left: 14px;
+}
+
+/* Diagramme du jour : une part par pilier, remplie du centre vers l'extérieur. */
+.dial-wrap {
+  display: grid;
+  place-items: center;
+  padding: 4px 0 6px;
+}
+.dial {
+  width: min(240px, 66vw);
+  height: auto;
+  overflow: visible;
+}
+.sl-bg,
+.sl-fg {
+  stroke-width: 5;
+  stroke-linejoin: round;
+}
+.sl-bg {
+  fill: var(--surface-2);
+  stroke: var(--surface-2);
+}
+.sl-fg {
+  fill: var(--text);
+  stroke: var(--text);
+}
+.sl.idle .sl-bg {
+  opacity: 0.45;
+}
+.sl.idle .sl-t {
+  opacity: 0.45;
+}
+/* Part pleine : un liseré vert discret. */
+.sl.full .sl-fg {
+  stroke: color-mix(in srgb, var(--ok) 50%, var(--text));
+}
+.sl-t {
+  font-size: 9.5px;
+  font-weight: 600;
+  fill: #fff;
+  text-anchor: middle;
+  dominant-baseline: central;
+  mix-blend-mode: difference; /* lisible sur le fond comme sur le remplissage, dans les deux thèmes */
+  pointer-events: none;
+}
+.dial-n {
+  font-family: var(--serif);
+  font-size: 46px;
+  font-weight: 300;
+  fill: var(--text);
+  text-anchor: middle;
+  dominant-baseline: central;
+  font-variant-numeric: lining-nums;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+/* Bas de page : « Laisser une note » et « Journée comptée » sur la même ligne. */
+.day-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 4px;
+}
+.day-foot #day-status {
+  flex: 1;
+  min-width: 0;
+}
+.day-foot .status {
+  padding-top: 0;
+  border-top: 0;
+  justify-content: flex-end;
+}
+.day-foot .status > span:first-child {
+  flex: 0 1 auto;
+  text-align: right;
+}
+.day-foot .status.confirm > span:first-child {
+  flex: 1 1 220px;
+  text-align: left;
+}
+.a-journal .journal {
+  margin-bottom: 8px;
 }
 .task {
   display: flex;
@@ -1987,33 +2036,6 @@ dialog {
 }
 .mini .pz {
   --bmax: 0px;
-}
-
-/* Aujourd'hui : le nom de l'action prend la texture de son morceau. */
-@supports ((-webkit-background-clip: text) or (background-clip: text)) {
-  .task-t.tex {
-    background-repeat: no-repeat;
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    -webkit-text-fill-color: transparent;
-    font-weight: 600;
-    /* Garde-fou de lisibilité : --bd / --bl éclaircissent ou foncent selon le thème. */
-    filter: saturate(var(--ts, 1)) brightness(var(--bd, 1)) contrast(1.08);
-  }
-  :root[data-theme='light'] .task-t.tex {
-    filter: saturate(var(--ts, 1)) brightness(var(--bl, 1)) contrast(1.08);
-  }
-}
-.pzw {
-  flex: none;
-  position: relative;
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
-  overflow: hidden;
-  background: var(--surface-3);
-  --bmax: 3px;
 }
 
 /* Mini-grille 3 × 3 du tableau en cours (le centre reste un mystère). */
