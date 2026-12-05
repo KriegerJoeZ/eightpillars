@@ -77,6 +77,7 @@ function go(v, { push = true } = {}) {
 }
 
 // Grille vide ouverte : la création guidée démarre d'elle-même (une fois par visite).
+const blankMine = () => !store.isDemo() && gridIsBlank(store.data().grid);
 function maybeSetup() {
   if (view !== 'grid' || store.isDemo() || !store.prefs.tourDone || tourOpen() || !setupAuto()) return;
   if (gridIsBlank(store.data().grid)) openSetup();
@@ -160,6 +161,8 @@ initTour({
       resetGrid();
       go('today');
     } else if (how === 'start') leaveDemoToMine();
+    // « Passer » : sur une grille vide, on va dans la Grille et la création guidée s'ouvre.
+    else if (blankMine()) go('grid');
   },
 });
 
@@ -206,6 +209,8 @@ addEventListener('drop', (e) => {
 
 const h = location.hash.slice(1);
 view = VIEWS.includes(h) ? h : store.hasOwnData() ? 'today' : 'grid';
+// Grille vide à l'ouverture (tutoriel déjà vu) : on part de la Grille, où s'ouvre la création guidée.
+if (store.prefs.tourDone && blankMine()) view = 'grid';
 history.replaceState(null, '', '#' + view);
 render();
 document.documentElement.classList.add('ready');

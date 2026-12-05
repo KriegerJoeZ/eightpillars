@@ -2,7 +2,7 @@
 // Changer CACHE quand la liste des fichiers change.
 // Les tableaux (art/) vont dans un cache à part, ART_CACHE : une image n'y entre qu'une fois tirée
 // (l'appli la demande à ce moment-là) ; seule l'image de la présentation est mise en cache d'office.
-const CACHE = 'eight-pillars-v12';
+const CACHE = 'eight-pillars-v13';
 // Changer le numéro si des fichiers de art/ sont remplacés (l'appli remet alors en cache ceux qui sont tirés).
 const ART_CACHE = 'eight-pillars-art-1';
 const TOUR_ART = 'art/hokusai-wave.webp';
