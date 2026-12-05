@@ -21,15 +21,16 @@ const P = {
 };
 
 // Le logo : grille 3×3, bloc central creux, bloc en haut à droite plus gras et plus clair.
-const LOGO = `<svg class="logo" viewBox="0 0 100 100" aria-hidden="true">
-  <g class="lg-b"><rect x="6" y="6" width="24" height="24" rx="5"/><rect x="38" y="6" width="24" height="24" rx="5"/>
-  <rect x="6" y="38" width="24" height="24" rx="5"/><rect x="70" y="38" width="24" height="24" rx="5"/>
-  <rect x="6" y="70" width="24" height="24" rx="5"/><rect x="38" y="70" width="24" height="24" rx="5"/><rect x="70" y="70" width="24" height="24" rx="5"/></g>
-  <rect class="lg-c" x="39.75" y="39.75" width="20.5" height="20.5" rx="4" fill="none" stroke-width="3.5"/>
-  <rect class="lg-h" x="68" y="4" width="28" height="28" rx="6"/></svg>`;
+// Les 9 blocs sont rangés dans l'ordre d'apparition de l'animation (sens des aiguilles d'une
+// montre depuis le haut à gauche, puis le centre, puis le bloc clair) : --i donne le décalage.
+// cls : 'anim' (apparition une fois), 'loop' (indicateur d'attente, en boucle) ou rien (fixe).
+const B = [[6, 6], [38, 6], [70, 38], [70, 70], [38, 70], [6, 70], [6, 38]];
+export function logo(cls = 'anim') {
+  return `<svg class="logo${cls ? ' ' + cls : ''}" viewBox="0 0 100 100" aria-hidden="true">${B.map(([x, y], i) => `<rect class="lg-b" x="${x}" y="${y}" width="24" height="24" rx="5" style="--i:${i}"/>`).join('')}<rect class="lg-c" x="39.75" y="39.75" width="20.5" height="20.5" rx="4" fill="none" stroke-width="3.5" style="--i:7"/><rect class="lg-h" x="68" y="4" width="28" height="28" rx="6" style="--i:8"/></svg>`;
+}
 
 export function icon(name) {
-  if (name === 'logo') return LOGO;
+  if (name === 'logo') return logo();
   const fill = name === 'menu';
   return `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" ${fill ? 'fill="currentColor" stroke="none"' : 'fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"'}>${P[name] || ''}</svg>`;
 }

@@ -6,7 +6,7 @@ import { artOf, ownedBy } from '../cards.js';
 import { t, fmtDate } from '../i18n.js';
 import { esc } from '../util.js';
 import { icon } from '../icons.js';
-import { cardHTML, mini3, rarLabel, artTitle, artDate } from '../art.js';
+import { cardHTML, mini3, rarLabel, artTitle, artDate, titleHTML } from '../art.js';
 
 // Le bouton « i » déplie l'explication des cartes.
 const ui = { rules: false };
@@ -39,7 +39,6 @@ function current(d, p) {
     ${mini3(d, p)}
     <div class="cur-meta">
       <span class="eyebrow">${esc(pname(g, p))}</span>
-      ${art ? `<span class="rar-tag">${rarLabel(art.rarity)}</span>` : ''}
       ${lines}
     </div>${risk}
   </article>`;
@@ -69,10 +68,10 @@ export function renderCollection(root) {
 
 export function renderCredits(root) {
   const rows = ART.map(
-    (a) => `<li class="cred">
+    (a) => `<li class="cred rar-${a.rarity}">
       <span class="rar-dot rar-${a.rarity}" title="${rarLabel(a.rarity)}"></span>
-      <div><strong>${esc(artTitle(a))}</strong><br>
-      ${esc(a.artist)}, ${esc(artDate(a))} · ${esc(a.museum)}<br>
+      <div>${titleHTML(a)}<br>
+      <span class="art-by">${esc(a.artist)}, ${esc(artDate(a))}</span> · ${esc(a.museum)}<br>
       <span class="muted small">${t('cred.license')} · <a href="${esc(a.src)}" target="_blank" rel="noopener">${t('cred.source')}</a></span></div>
     </li>`
   ).join('');

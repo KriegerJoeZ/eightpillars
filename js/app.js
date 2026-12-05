@@ -2,7 +2,7 @@
 import * as store from './store.js';
 import { t, setLang, detectLang } from './i18n.js';
 import { $, $$ } from './util.js';
-import { icon } from './icons.js';
+import { icon, logo } from './icons.js';
 import { renderToday, bindToday, resetToday } from './views/today.js';
 import { renderGrid, bindGrid, resetGrid } from './views/grid.js';
 import { renderProgress, bindProgress } from './views/progress.js';
@@ -95,7 +95,7 @@ applyTheme(store.prefs.theme);
 applyLang(store.prefs.lang || detectLang());
 
 $('#menu-btn').innerHTML = icon('menu');
-$('#brand-mark').innerHTML = icon('logo');
+$('#brand-mark').innerHTML = logo('');
 $$('.tabbar [data-v]').forEach((b) => b.querySelector('.tab-i').insertAdjacentHTML('afterbegin', icon(b.dataset.v)));
 
 bindToday(main, { go, rerender: render });
@@ -211,6 +211,25 @@ else maybeSetup();
   if (ev.length && store.prefs.tourDone) onCards(ev);
   prefetchArt(currentArtIds(store.data()));
 }
+// Écran de démarrage : il part dès que l'appli est prête, au plus tard à la fin
+// du premier cycle du logo (1,35 s depuis l'ouverture) ; le logo de la barre s'anime ensuite.
+{
+  const splash = $('#splash');
+  const cycle = 8 * 125 + 350;
+  setTimeout(() => {
+    splash.classList.add('out');
+    $('#brand-mark').innerHTML = logo('anim');
+    setTimeout(() => splash.remove(), 300);
+  }, Math.max(0, cycle - performance.now()));
+}
+// Une image d'œuvre chargée cache l'indicateur d'attente posé derrière elle.
+const artLoaded = (e) => {
+  const im = e.target;
+  if (im.tagName === 'IMG' && im.parentElement && im.parentElement.classList.contains('acard-img')) im.parentElement.classList.add('loaded');
+};
+document.addEventListener('load', artLoaded, true);
+document.addEventListener('error', artLoaded, true);
+
 // Au retour sur l'appli, un nouveau jour ou une nouvelle semaine a pu commencer.
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') store.tick();

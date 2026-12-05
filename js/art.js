@@ -3,6 +3,7 @@ import { ART_TEXT } from './art-text.js';
 import { pieceBg, texGuard, pieceState, artOf, cellOf, CENTER } from './cards.js';
 import { t, getLang, fmtDate } from './i18n.js';
 import { esc } from './util.js';
+import { logo } from './icons.js';
 
 export const ART_CACHE = 'eight-pillars-art-1'; // même nom que dans sw.js
 
@@ -12,6 +13,13 @@ const tx = (art, k) => {
   return (e && (e[k][getLang()] || e[k].en)) || art.title;
 };
 export const artTitle = (art) => tx(art, 't');
+
+// Titre d'une œuvre : la rareté se lit sur la police (dégradé métallique), sans étiquette.
+// Commune sobre, rare argent, épique violet métallique, légendaire or avec étoiles et reflet.
+const STARS = '<span class="mt-st" aria-hidden="true"><i></i><i></i><i></i></span>';
+export function titleHTML(art, tag = 'strong', cls = '') {
+  return `<${tag} class="mt-h rar-${art.rarity}${cls ? ' ' + cls : ''}"><span class="mt">${esc(artTitle(art))}</span>${art.rarity === 'legendary' ? STARS : ''}</${tag}>`;
+}
 export const artInscr = (art) => tx(art, 'i');
 
 // Date d'une œuvre dans la langue choisie : « ca. 1830–32 » → « vers 1830–1832 » ;
@@ -69,10 +77,9 @@ export function mini3(data, p, cls = 'm3') {
 // Carte complète (image, titre, auteur, date, musée, inscription, rareté).
 export function cardHTML(art, { at = null, big = false } = {}) {
   return `<article class="acard rar-${art.rarity}${big ? ' acard-lg' : ''}" style="--dom:${art.color}">
-    <div class="acard-img"><img src="${art.file}" alt="${esc(artTitle(art))} — ${esc(art.artist)}" loading="lazy" decoding="async" width="${art.w}" height="${art.h}"></div>
+    <div class="acard-img"><span class="ld">${logo('loop')}</span><img src="${art.file}" alt="${esc(artTitle(art))} — ${esc(art.artist)}" loading="lazy" decoding="async" width="${art.w}" height="${art.h}"></div>
     <div class="acard-meta">
-      <span class="rar-tag">${rarLabel(art.rarity)}</span>
-      <h3>${esc(artTitle(art))}</h3>
+      ${titleHTML(art, 'h3')}
       <p class="acard-by">${esc(art.artist)} · ${esc(artDate(art))}</p>
       <p class="acard-mus muted">${esc(art.museum)}</p>
       <p class="acard-ins">${esc(artInscr(art))}</p>
@@ -128,7 +135,7 @@ export function showCardWon(ev, data, { onSee } = {}) {
     <header><span class="eyebrow">${esc(t('won.sub', pname))}</span><h2 id="won-t">${t('won.title')}</h2></header>
     ${cardHTML(art, { big: true })}
     ${ev.perfect ? `<p class="won-note">${t('won.perfect')}</p>` : ''}
-    ${next ? `<p class="won-next muted"><span class="rar-dot rar-${next.rarity}"></span>${t('won.next', rarLabel(next.rarity))}</p>` : `<p class="won-next muted">${t('col.allDone')}</p>`}
+    ${next ? `<p class="won-next muted"><span class="rar-dot rar-${next.rarity}"></span>${t('won.next')}</p>` : `<p class="won-next muted">${t('col.allDone')}</p>`}
     <div class="row-btns"><button class="btn primary" data-k="won-see">${t('won.see')}</button><button class="btn ghost" data-k="won-ok">${t('won.ok')}</button></div>
   </div>`;
   if (!wonDlg.open) wonDlg.showModal();

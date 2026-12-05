@@ -11,7 +11,7 @@ import { icon } from './icons.js';
 import { sparkPath } from './chart.js';
 import { ART_BY_ID } from './catalog.js';
 import { pieceBg } from './cards.js';
-import { artTitle, artDate, rarLabel } from './art.js';
+import { titleHTML, artDate } from './art.js';
 
 const STEPS = 8;
 const LAST = STEPS - 1;
@@ -151,17 +151,30 @@ function finish(how) {
 }
 
 // --- Défilement ---
+// Deux façons d'avancer : pendant la molette, la scène suit en douceur (lissage) ;
+// pour se poser sur une étape (fin de geste, clavier), un trajet d'une durée fixe,
+// lent au début et à la fin, pour que chaque transition se voie en entier.
+let tween = null;
+const sine = (x) => (1 - Math.cos(Math.PI * x)) / 2;
 function moveTo(n) {
   target = clamp(n, 0, LAST);
+  const dist = Math.abs(target - pos);
+  tween = dist < 1e-3 ? null : { from: pos, t0: performance.now(), dur: rm ? 220 : Math.min(1400, 520 + 520 * dist) };
   loop();
 }
 function loop() {
   if (raf) return;
-  const stepFn = () => {
-    const d = target - pos;
-    pos = Math.abs(d) < 0.002 ? target : pos + d * (rm ? 0.4 : 0.16);
+  const stepFn = (now) => {
+    if (tween) {
+      const k = clamp((now - tween.t0) / tween.dur);
+      pos = tween.from + (target - tween.from) * sine(k);
+      if (k >= 1) tween = null;
+    } else {
+      const d = target - pos;
+      pos = Math.abs(d) < 0.002 ? target : pos + d * (rm ? 0.4 : 0.16);
+    }
     render();
-    raf = pos === target ? 0 : requestAnimationFrame(stepFn);
+    raf = pos === target && !tween ? 0 : requestAnimationFrame(stepFn);
   };
   raf = requestAnimationFrame(stepFn);
 }
@@ -183,6 +196,7 @@ function onWheel(e) {
   if (!d) return;
   wheelDir = Math.sign(d);
   target = clamp(target + d / 420, 0, LAST);
+  tween = null;
   loop();
   clearTimeout(wheelT);
   wheelT = setTimeout(() => settle(wheelDir), 140);
@@ -192,7 +206,10 @@ let drag = null;
 let dragEnd = -1e9;
 function onDown(e) {
   if (e.button > 0 || e.target.closest('.tour-exits, .tour-top')) return;
-  drag = { x: e.clientX, y: e.clientY, from: target, axis: null, id: e.pointerId, t: e.timeStamp, last: e.clientX, lastY: e.clientY, v: 0 };
+  // On reprend la scène là où elle est, même si elle glissait vers une étape.
+  tween = null;
+  target = pos;
+  drag = { x: e.clientX, y: e.clientY, from: pos, axis: null, id: e.pointerId, t: e.timeStamp, last: e.clientX, lastY: e.clientY, v: 0 };
 }
 function onMove(e) {
   if (!drag || e.pointerId !== drag.id) return;
@@ -214,6 +231,7 @@ function onMove(e) {
   drag.last = e.clientX;
   drag.lastY = e.clientY;
   pos = target = clamp(drag.from + delta / span, 0, LAST);
+  tween = null;
   cancelAnimationFrame(raf);
   raf = 0;
   render();
@@ -267,7 +285,7 @@ function build() {
       <div class="tl l-curve"><div class="tc-head"><span class="eyebrow">${t('pr.total')}</span><span class="big num"></span></div>
         <svg viewBox="0 0 300 140" preserveAspectRatio="none"><path class="tc-line" d="${sparkPath(vals, 300, 140, 8)}"/></svg></div>
       <div class="tl l-art rar-${a.rarity}"><div class="ta-grid">${tiles}</div>
-        <div class="ta-cap"><span class="rar-tag">${rarLabel(a.rarity)}</span><strong>${esc(artTitle(a))}</strong><small class="muted">${esc(a.artist)} · ${esc(artDate(a))}</small></div></div>
+        <div class="ta-cap">${titleHTML(a)}<small class="art-by">${esc(a.artist)} · ${esc(artDate(a))}</small></div></div>
       <div class="tl l-end">${icon('logo')}<span class="wordmark">Eight Pillars</span></div>
     </div>
     <div class="tour-text"><p class="tmain" aria-hidden="true"></p><p class="vh" aria-live="polite"></p></div>
@@ -395,14 +413,14 @@ function render(force) {
 
   // 4 : la page du soir. 4 → 5 : les actions se cochent toutes seules, puis la courbe décolle.
   const dIn = seg(3.5, 3.95);
-  const dOut = seg(4.4, 4.6);
+  const dOut = seg(4.24, 4.4);
   op(E.day, dIn * (1 - dOut));
   tf(E.day, `scale(${0.9 + 0.1 * eo(dIn)}) translateY(${-24 * dOut}px)`);
   css(E.day, 'pointerEvents', pos > 3.8 && pos < 4.4 ? 'auto' : 'none');
   let score = 0;
   E.tasks.forEach((el, k) => {
     const id = el.dataset.id;
-    const on = ticked.has(id) || pos >= 4.05 + k * 0.06;
+    const on = ticked.has(id) || pos >= 4.03 + k * 0.035;
     score += on ? 1 : -1;
     if (force || el._on !== on) {
       el._on = on;
@@ -412,8 +430,8 @@ function render(force) {
     }
   });
   write(E.score, sg(score));
-  const cIn = seg(4.58, 4.8);
-  const draw = eio(seg(4.62, 5));
+  const cIn = seg(4.32, 4.48);
+  const draw = sine(seg(4.35, 5)); // la courbe monte sur les deux tiers du geste, en douceur
   op(E.curve, cIn * (1 - seg(5.05, 5.25)));
   tf(E.curve, `translateY(${(1 - eo(cIn)) * 20}px)`);
   // La courbe se dévoile de gauche à droite (découpe, sans recalcul de tracé).
@@ -444,6 +462,14 @@ function render(force) {
   // 6 → 7 : le logo, puis les deux sorties.
   const eIn = seg(6.4, 6.8);
   op(E.end, eIn);
+  // Le logo rejoue son apparition chaque fois que la dernière étape arrive à l'écran.
+  if (eIn > 0 && !E.endOn) {
+    E.endOn = true;
+    const l = E.end.querySelector('.logo');
+    l.classList.remove('anim');
+    void l.getBoundingClientRect();
+    l.classList.add('anim');
+  } else if (eIn === 0) E.endOn = false;
   tf(E.end, `scale(${0.85 + 0.15 * eo(eIn)})`);
   const x = seg(6.6, 7);
   op(E.exits, x);
