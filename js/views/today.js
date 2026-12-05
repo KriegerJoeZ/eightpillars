@@ -15,35 +15,38 @@ export const resetToday = () => {
 const pname = (g, i) => g.pillars[i].name.trim() || t('grid.pillar', i + 1);
 
 // --- Diagramme du jour ---
-// Un cercle découpé en parts, une par pilier (comme une orange vue de dessus, centre creux).
-// Chaque part se remplit du centre vers l'extérieur : actions faites ÷ actions prévues ce jour.
-// Au centre, le nombre d'actions faites. Le score +1/−1 n'est plus affiché ici (il nourrit la courbe).
-const R0 = 42; // rayon du creux
+// Un cercle découpé en parts, une par pilier, comme les quartiers d'une orange vue de dessus,
+// avec un creux au centre. Chaque quartier a deux couches : le quartier gris translucide, et
+// un remplissage clair qui part du centre et grandit vers l'extérieur selon actions faites ÷
+// actions prévues ce jour. Les coins sont arrondis par un trait épais de la même matière.
+const R0 = 34; // rayon du creux
 const R1 = 124; // rayon extérieur
-const GAP = 6; // espace entre les parts (px)
-const RND = 5; // arrondi des coins (trait de même couleur)
+const GAP = 4.5; // interstice entre les parts (px)
+const RND = 18; // épaisseur du trait d'arrondi : coins de rayon RND / 2
 const shown = (g) => g.pillars.map((p, i) => (p.name.trim() || p.actions.some((a) => a.t.trim()) ? i : -1)).filter((i) => i >= 0);
 
 // Part annulaire entre les rayons r0 et r1, de l'angle a0 à a1 (radians, 0 = en haut).
-function sector(a0, a1, r0, r1) {
-  const inset = RND / 2; // le trait arrondi déborde d'autant : on rentre la forme
+// La forme est rentrée de RND / 2 : le trait rond la ramène à sa taille, coins compris.
+function sector(a0, a1, r0, r1, inset = RND / 2) {
   r0 += inset;
   r1 -= inset;
   if (r1 <= r0 + 0.5) r1 = r0 + 0.5;
-  const pad = (r) => (GAP / 2 + inset) / r;
+  const pad = (r) => Math.min(0.49 * (a1 - a0), (GAP / 2 + inset) / r);
   const pt = (a, r) => `${(Math.sin(a) * r).toFixed(2)} ${(-Math.cos(a) * r).toFixed(2)}`;
   const o0 = a0 + pad(r1), o1 = a1 - pad(r1);
   const i0 = a0 + pad(r0), i1 = a1 - pad(r0);
   const big = (x, y) => (y - x > Math.PI ? 1 : 0);
-  if (o1 <= o0 || i1 <= i0) return '';
   return `M${pt(o0, r1)}A${r1} ${r1} 0 ${big(o0, o1)} 1 ${pt(o1, r1)}L${pt(i1, r0)}A${r0} ${r0} 0 ${big(i0, i1)} 0 ${pt(i0, r0)}Z`;
 }
 const fillR = (f) => R0 + (R1 - R0) * f;
+// Forme du remplissage sans le trait d'arrondi (pour découper le nom foncé).
+const clipD = (a0, a1, f) => (f > 0 ? sector(a0, a1, R0, fillR(f), 0) : 'M0 0Z');
+const RL = (R0 + R1) / 2 + 16; // rayon où s'écrit le nom
 // Nom court : le nom entier s'il est court, sinon son premier mot (coupé au besoin).
 function short(name) {
   if (name.length <= 12) return name;
   const w = name.split(/\s+/)[0];
-  return w.length <= 12 ? w : w.slice(0, 11) + "…";
+  return w.length <= 12 ? w : w.slice(0, 11) + '…';
 }
 function slices(d, date) {
   const g = d.grid;
@@ -56,6 +59,8 @@ function slices(d, date) {
   });
 }
 
+const slCls = (s) => 'sl' + (s.n ? (s.f >= 1 ? ' full' : '') : ' idle');
+
 function chart(d) {
   const v = dayView(d, ui.date);
   const sl = slices(d, ui.date);
@@ -66,15 +71,22 @@ function chart(d) {
       const a0 = j * step;
       const a1 = a0 + step;
       const mid = a0 + step / 2;
-      const rl = (R0 + R1) / 2 + 8;
-      const x = (Math.sin(mid) * rl).toFixed(1);
-      const y = (-Math.cos(mid) * rl).toFixed(1);
-      const cls = s.n ? (s.f >= 1 ? ' full' : '') : ' idle';
-      return `<g class="sl${cls}" data-p="${s.i}"><path class="sl-bg" d="${sector(a0, a1, R0, R1)}"/><path class="sl-fg" d="${s.n && s.k ? sector(a0, a1, R0, fillR(s.f)) : ''}" data-f="${s.f}"/><text class="sl-t" x="${x}" y="${y}">${esc(s.name)}</text></g>`;
+      const x = (Math.sin(mid) * RL).toFixed(1);
+      const y = (-Math.cos(mid) * RL).toFixed(1);
+      // Le nom est écrit deux fois : clair sur le quartier, foncé là où le remplissage le couvre
+      // (découpé à la forme du remplissage), pour rester lisible quand la limite le traverse.
+      const fd = s.n && s.k ? sector(a0, a1, R0, fillR(s.f)) : '';
+      const nm = esc(s.name);
+      return `<g class="${slCls(s)}" data-p="${s.i}"><clipPath id="dl-m${s.i}"><path class="sl-mk" d="${clipD(a0, a1, s.n && s.k ? s.f : 0)}"/></clipPath><path class="sl-bg" d="${sector(a0, a1, R0, R1)}"/><path class="sl-fg" d="${fd}" data-f="${s.f}"/><text class="sl-t" x="${x}" y="${y}">${nm}</text><text class="sl-t on" x="${x}" y="${y}" clip-path="url(#dl-m${s.i})" aria-hidden="true">${nm}</text></g>`;
     })
     .join('');
   return `<svg class="dial" viewBox="-130 -130 260 260" role="img" aria-label="${esc(t('today.chart', v.done.length, v.planned.length))}">
-    ${parts}<text class="dial-n" x="0" y="0">${v.done.length}</text></svg>`;
+    <defs>
+      <radialGradient id="dl-fill" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="${R1}"><stop offset="0.25" class="dl-f0"/><stop offset="1" class="dl-f1"/></radialGradient>
+      <radialGradient id="dl-full" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="${R1}"><stop offset="0.25" class="dl-f0"/><stop offset="1" class="dl-f2"/></radialGradient>
+      <filter id="dl-glow" filterUnits="userSpaceOnUse" x="-140" y="-140" width="280" height="280"><feDropShadow class="dl-sh" dx="0" dy="1.5" stdDeviation="4"/></filter>
+    </defs>
+    ${parts}</svg>`;
 }
 
 // Fait « se redresser » la part d'un pilier de son ancien remplissage au nouveau.
@@ -90,15 +102,20 @@ function animateSlices(root, d) {
     const fg = gEl.querySelector('.sl-fg');
     const from = +fg.dataset.f;
     const to = s.f;
-    gEl.classList.toggle('full', s.n > 0 && to >= 1);
+    gEl.setAttribute('class', slCls(s));
     if (from === to) return;
     fg.dataset.f = to;
     const a0 = j * step;
-    const draw = (f) => fg.setAttribute('d', f > 0 ? sector(a0, a0 + step, R0, fillR(f)) : '');
+    const mk = gEl.querySelector('.sl-mk');
+    const draw = (f) => {
+      const p = f > 0 ? sector(a0, a0 + step, R0, fillR(f)) : '';
+      fg.setAttribute('d', p);
+      if (mk) mk.setAttribute('d', clipD(a0, a0 + step, f));
+    };
     cancelAnimationFrame(tweens.get(s.i));
     if (rm) return draw(to);
     const t0 = performance.now();
-    const dur = 520;
+    const dur = 560;
     const ease = (x) => 1 - Math.pow(1 - x, 3);
     const tick = (now) => {
       const x = Math.min(1, (now - t0) / dur);
@@ -108,11 +125,6 @@ function animateSlices(root, d) {
     tweens.set(s.i, requestAnimationFrame(tick));
   });
   const v = dayView(d, ui.date);
-  const num = root.querySelector('.dial-n');
-  if (num && num.textContent !== String(v.done.length)) {
-    num.textContent = v.done.length;
-    if (!rm) num.animate([{ opacity: 0.2, transform: 'scale(.86)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'ease-out' });
-  }
   const svg = root.querySelector('.dial');
   if (svg) svg.setAttribute('aria-label', t('today.chart', v.done.length, v.planned.length));
 }

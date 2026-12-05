@@ -24,7 +24,7 @@ let view = 'today';
 let installEv = null; // invitation à installer (beforeinstallprompt), gardée pour le bouton
 const main = $('#view');
 
-const THEME_COLORS = { dark: '#0c0c0d', light: '#f3f2ef' };
+const THEME_COLORS = { dark: '#252527', light: '#efeee9' };
 function applyTheme(th) {
   store.prefs.theme = th === 'light' ? 'light' : 'dark';
   document.documentElement.dataset.theme = store.prefs.theme;
