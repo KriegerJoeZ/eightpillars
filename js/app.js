@@ -32,6 +32,7 @@ function applyTheme(th) {
 function applyLang(l) {
   setLang(l);
   document.title = 'Eight Pillars';
+  $('meta[name="description"]').setAttribute('content', t('app.desc'));
 }
 
 function paintChrome() {

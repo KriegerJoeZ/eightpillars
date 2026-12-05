@@ -6,7 +6,7 @@ import { artOf, ownedBy } from '../cards.js';
 import { t, fmtDate } from '../i18n.js';
 import { esc } from '../util.js';
 import { icon } from '../icons.js';
-import { cardHTML, mini3, rarLabel, artTitle } from '../art.js';
+import { cardHTML, mini3, rarLabel, artTitle, artDate } from '../art.js';
 
 // Le bouton « i » déplie l'explication des cartes.
 const ui = { rules: false };
@@ -30,15 +30,15 @@ function current(d, p) {
   let lines = '';
   if (art) {
     lines += `<span class="cur-st">${t('col.pieces', k)}</span>`;
-    lines += `<span class="muted small">${q.missed ? t('col.missed') : t('col.perfect')}</span>`;
-    if (q.bonus) lines += `<span class="muted small">${t('col.bonus', q.bonus)}</span>`;
+    // « Sans faute » n'est utile que si un bonus de rareté est en jeu.
+    if (q.missed) lines += `<span class="muted small">${t('col.missed')}</span>`;
+    else if (q.bonus) lines += `<span class="muted small">${t('col.bonus', q.bonus)}</span>`;
   } else lines += `<span class="muted small">${ART.length === d.cards.owned.length ? t('col.allDone') : t('col.noImg')}</span>`;
   const risk = q.neg && ownedBy(d, p).length ? `<p class="risk small">${t('col.risk')}</p>` : '';
   return `<article class="card cur${art ? ' rar-' + art.rarity : ''}">
     ${mini3(d, p)}
     <div class="cur-meta">
       <span class="eyebrow">${esc(pname(g, p))}</span>
-      <strong>${t('col.mystery')}</strong>
       ${art ? `<span class="rar-tag">${rarLabel(art.rarity)}</span>` : ''}
       ${lines}
     </div>${risk}
@@ -71,9 +71,9 @@ export function renderCredits(root) {
   const rows = ART.map(
     (a) => `<li class="cred">
       <span class="rar-dot rar-${a.rarity}" title="${rarLabel(a.rarity)}"></span>
-      <div><strong>${esc(artTitle(a))}</strong>${artTitle(a) === a.title ? '' : ` <span class="muted">(${esc(a.title)})</span>`}<br>
-      ${esc(a.artist)}, ${esc(a.date)} · ${esc(a.museum)}, ${esc(a.ref)}<br>
-      <span class="muted small">${t('cred.license')} ${esc(a.license)} · <a href="${esc(a.src)}" target="_blank" rel="noopener">${t('cred.source')}</a></span></div>
+      <div><strong>${esc(artTitle(a))}</strong><br>
+      ${esc(a.artist)}, ${esc(artDate(a))} · ${esc(a.museum)}<br>
+      <span class="muted small">${t('cred.license')} · <a href="${esc(a.src)}" target="_blank" rel="noopener">${t('cred.source')}</a></span></div>
     </li>`
   ).join('');
   root.innerHTML = `<div class="credits">

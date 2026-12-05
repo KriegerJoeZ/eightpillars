@@ -10,7 +10,7 @@ export const ART_TEXT = {
     },
   },
   'hokusai-wave': {
-    t: { en: 'Under the Wave off Kanagawa', fr: 'Sous la vague au large de Kanagawa', es: 'Bajo la ola de Kanagawa' },
+    t: { en: 'The Great Wave off Kanagawa', fr: 'La Grande Vague de Kanagawa', es: 'La gran ola de Kanagawa' },
     i: {
       en: 'Hokusai was past seventy when he made it. Mount Fuji stays small and steady while everything else moves.',
       fr: 'Hokusai avait passé soixante-dix ans. Le mont Fuji reste petit et immobile pendant que tout le reste bouge.',

@@ -14,6 +14,18 @@ const tx = (art, k) => {
 export const artTitle = (art) => tx(art, 't');
 export const artInscr = (art) => tx(art, 'i');
 
+// Date d'une œuvre dans la langue choisie : « ca. 1830–32 » → « vers 1830–1832 » ;
+// les plages abrégées sont complétées (1902–6 → 1902–1906).
+const fullRange = (s) => s.replace(/\b(\d{4})–(\d{1,2})\b/g, (_, a, b) => `${a}–${a.slice(0, 4 - b.length)}${b}`);
+export function artDate(art) {
+  const w = t('art.date');
+  let d = art.date.trim();
+  const rw = d.match(/^(\d{4}); reworked by (\d{4})$/);
+  if (rw) return `${rw[1]}, ${w.rework(rw[2])}`;
+  d = fullRange(d);
+  return d.replace(/^(ca\.|c\.)\s*/, `${w.ca}\u00a0`);
+}
+
 // Variables CSS d'un morceau selon son état : --b flou (0…1), --s saturation, --l luminosité.
 export function pieceVars(st) {
   if (!st) return '';
@@ -61,7 +73,7 @@ export function cardHTML(art, { at = null, big = false } = {}) {
     <div class="acard-meta">
       <span class="rar-tag">${rarLabel(art.rarity)}</span>
       <h3>${esc(artTitle(art))}</h3>
-      <p class="acard-by">${esc(art.artist)} · ${esc(art.date)}</p>
+      <p class="acard-by">${esc(art.artist)} · ${esc(artDate(art))}</p>
       <p class="acard-mus muted">${esc(art.museum)}</p>
       <p class="acard-ins">${esc(artInscr(art))}</p>
       ${at ? `<p class="acard-at muted">${t('col.won', fmtDate(at, { day: 'numeric', month: 'long', year: 'numeric' }))}</p>` : ''}

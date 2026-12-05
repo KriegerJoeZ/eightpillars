@@ -7,7 +7,7 @@ import { icon } from './icons.js';
 import { sparkPath } from './chart.js';
 import { ART_BY_ID } from './catalog.js';
 import { pieceBg } from './cards.js';
-import { artTitle, rarLabel } from './art.js';
+import { artTitle, artDate, rarLabel } from './art.js';
 
 const STEPS = 8;
 const TOUR_ART = 'vermeer-street'; // mise en cache d'office par le service worker
@@ -131,7 +131,7 @@ function artReveal() {
   }).join('');
   return `<div class="tour-art rar-${a.rarity}${reducedMotion() ? ' still' : ''}">
     <div class="ta-grid" aria-hidden="true">${cells}</div>
-    <div class="ta-cap"><span class="rar-tag">${rarLabel(a.rarity)}</span><strong>${esc(artTitle(a))}</strong><small class="muted">${esc(a.artist)} · ${esc(a.date)}</small></div>
+    <div class="ta-cap"><span class="rar-tag">${rarLabel(a.rarity)}</span><strong>${esc(artTitle(a))}</strong><small class="muted">${esc(a.artist)} · ${esc(artDate(a))}</small></div>
   </div>`;
 }
 

@@ -33,7 +33,7 @@ function scoreCard(d) {
     <div class="score-top"><span class="eyebrow">${t('today.score')}</span>
       <svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle class="ring-bg" cx="18" cy="18" r="15.5"/><circle class="ring-fg" cx="18" cy="18" r="15.5" pathLength="100" style="stroke-dasharray:${(pct * 100).toFixed(1)} 100"/></svg></div>
     <div class="big num" id="day-score">${sg(s)}</div>
-    <p class="muted counts">${t('today.counts', v.done.length, miss, v.planned.length)}</p>
+    <p class="muted counts">${t('today.counts', v.done.length, miss)}</p>
     <div id="day-status">${status}</div>
   </div>`;
 }
