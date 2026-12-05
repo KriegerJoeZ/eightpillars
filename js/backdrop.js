@@ -1,25 +1,30 @@
 // Fond de l'appli : un dégradé radial et une trame de caractères ASCII, plus dense autour du
 // cadran (vers 36 % de la hauteur), qui s'estompe vers les bords. Le motif vient d'un bruit
-// organique (bruit de valeur à plusieurs octaves) pour ne pas laisser voir de répétition.
+// organique (bruit de valeur à plusieurs octaves).
 //
-// Le champ est vivant, comme de l'eau : faire défiler, glisser au doigt, bouger la souris ou
-// changer de vue lui donne une vitesse dans la direction du geste, qui retombe avec inertie ;
-// une petite onde part du point de contact ; au repos, une dérive très lente.
-// Batterie : 30 images/s au plus pendant un geste, retour progressif vers 9 images/s au repos,
-// arrêt complet quand l'onglet est caché. Avec prefers-reduced-motion, le fond reste fixe.
+// Le fond répond aux gestes comme une eau calme : pas de glissement d'ensemble, seulement un
+// remous local et bref autour du point de contact, allongé dans le sens du geste, qui retombe
+// en moins d'une seconde. Au repos, une respiration très lente de la densité.
+// Les caractères s'effacent autour des textes et des zones d'écriture (masque au bord irrégulier).
 //
-// Une image fixe du même dessin (--trame) sert aux écrans qui passent devant la page : écran
-// de démarrage, présentation, création guidée.
+// Batterie : 30 images/s au plus pendant un geste, puis 6 images/s au repos ; arrêt quand
+// l'onglet est caché ; image fixe avec prefers-reduced-motion.
+// Le tutoriel et la création guidée reçoivent une image fixe, masquée autour de leurs textes.
 const SET = ' .·:;+=x*#';
 const THEMES = {
-  dark: { base: ['#444449', '#323236'], ink: '#ffffff', a0: 0.045, a1: 0.075 },
-  light: { base: ['#f8f7f4', '#e8e6e0'], ink: '#28261f', a0: 0.05, a1: 0.08 },
+  dark: { base: ['#444449', '#323236'], ink: [255, 255, 255], a0: 0.045, a1: 0.075 },
+  light: { base: ['#f8f7f4', '#e8e6e0'], ink: [40, 38, 31], a0: 0.05, a1: 0.08 },
 };
 const FONT_PX = 12; // taille des caractères (px CSS)
 const CW = FONT_PX * 0.62; // pas horizontal
 const CH = FONT_PX * 1.15; // pas vertical
 const FPS_MAX = 30;
-const FPS_IDLE = 9;
+const FPS_IDLE = 6;
+const MARGIN = 18; // marge douce du masque autour des textes (px)
+
+// Ce qui est posé directement sur le fond et doit rester lisible.
+const MAIN_TEXT =
+  '.appbar, .demo-banner:not([hidden]), .day-title, .day-foot > *, .grid-bar > *, #view h1, #view h2, #view h3, #view p, #view label, #view input, #view textarea, #view .section-t';
 
 // --- Bruit de valeur à plusieurs octaves (fbm) ---
 const PERM = new Uint8Array(512);
@@ -46,37 +51,45 @@ function vnoise(x, y) {
   const d = hash(ix + 1, iy + 1);
   return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
 }
-// Trois octaves, légèrement tournées l'une par rapport à l'autre : résultat dans [0, 1].
 function fbm(x, y) {
   let v = vnoise(x, y) * 0.55;
-  v += vnoise(x * 2.03 + 0.8 * y * 0.3 + 17.1, y * 2.03 - x * 0.24 + 3.7) * 0.3;
+  v += vnoise(x * 2.03 + y * 0.24 + 17.1, y * 2.03 - x * 0.24 + 3.7) * 0.3;
   v += vnoise(x * 4.1 - 9.3, y * 4.1 + 21.7) * 0.15;
   return v;
 }
+const K = 0.085; // échelle du bruit, en cases
 
+// --- Grille de caractères (fixe à l'écran) ---
 let cv = null;
 let ctx = null;
-let base = null; // dégradé, dessiné une fois par taille et par thème
-let glyphs = null; // pour chaque caractère : ses pixels (décalage, opacité), lus une fois
-let img = null; // image de travail (pixels), réécrite à chaque image
+let img = null;
+let base = null; // pixels du dégradé
+let glyphs = null; // pour chaque caractère : ses pixels (x, y, opacité)
 let th = THEMES.dark;
 let W = 0;
 let H = 0;
 let dpr = 1;
-let url = '';
+let cols = 0;
+let rows = 0;
+let N0 = null; // densité de base de chaque case (bruit + éloignement du centre)
+let PH = null; // phase de respiration de chaque case
+let mask = null; // masque des textes de la page (0 → 1)
 let size = '';
-let still = false; // prefers-reduced-motion
+let url = '';
+let still = false;
 
-// Mouvement du champ (px CSS) : décalage, vitesse, onde locale.
-const M = { ox: 0, oy: 0, vx: 0, vy: 0, t: 0, act: 0, wave: null };
+const ripples = []; // remous en cours : { x, y, dx, dy, a, t0 }
 let raf = 0;
-let last = 0;
 let lastDraw = 0;
+let act = 0;
+let maskDirty = true;
 
-const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const density = (c, r, sx, sy) => {
+  const dx = (c * CW - W / 2) / W;
+  const dy = (r * CH - H * 0.36) / H;
+  return 0.8 - Math.sqrt(dx * dx + dy * dy) * 1.6 + (fbm(c * K + sx, r * K * 1.15 + sy) - 0.5) * 1.5;
+};
 
-// Les caractères sont posés directement dans les pixels de l'image (bien plus rapide que des
-// milliers d'appels de dessin) : chaque caractère est rendu une fois, puis recopié.
 function setup() {
   th = THEMES[document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'];
   W = cv.clientWidth || innerWidth;
@@ -86,22 +99,20 @@ function setup() {
   cv.width = Math.round(W * dpr);
   cv.height = Math.round(H * dpr);
   ctx = cv.getContext('2d');
-  // Dégradé de base, gardé en pixels.
   const gr = ctx.createRadialGradient(cv.width / 2, cv.height * 0.36, 10 * dpr, cv.width / 2, cv.height * 0.45, cv.height * 0.8);
   gr.addColorStop(0, th.base[0]);
   gr.addColorStop(1, th.base[1]);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.globalAlpha = 1;
   ctx.fillStyle = gr;
   ctx.fillRect(0, 0, cv.width, cv.height);
   base = ctx.getImageData(0, 0, cv.width, cv.height).data.slice();
   img = ctx.createImageData(cv.width, cv.height);
   // Pixels de chaque caractère, à la résolution de l'écran.
-  const cw = Math.ceil(CW * dpr) + 2;
-  const ch = Math.ceil(CH * dpr) + 2;
+  const gw = Math.ceil(CW * dpr) + 2;
+  const gh = Math.ceil(CH * dpr) + 2;
   const a = document.createElement('canvas');
-  a.width = cw;
-  a.height = ch;
+  a.width = gw;
+  a.height = gh;
   const ac = a.getContext('2d', { willReadFrequently: true });
   ac.scale(dpr, dpr);
   ac.font = `${FONT_PX}px Consolas, 'Cascadia Mono', 'SF Mono', Menlo, monospace`;
@@ -109,77 +120,144 @@ function setup() {
   ac.fillStyle = '#fff';
   glyphs = [null];
   for (let i = 1; i < SET.length; i++) {
-    ac.clearRect(0, 0, cw, ch);
+    ac.clearRect(0, 0, gw, gh);
     ac.fillText(SET[i], 0.5, 0.5);
-    const d = ac.getImageData(0, 0, cw, ch).data;
+    const d = ac.getImageData(0, 0, gw, gh).data;
     const off = [];
-    for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) if (d[(y * cw + x) * 4 + 3] > 10) off.push(x, y, d[(y * cw + x) * 4 + 3] / 255);
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) if (d[(y * gw + x) * 4 + 3] > 10) off.push(x, y, d[(y * gw + x) * 4 + 3] / 255);
     glyphs.push(off);
   }
+  // Densité de base et phase de respiration de chaque case : calculées une fois.
+  cols = Math.ceil(W / CW) + 1;
+  rows = Math.ceil(H / CH) + 1;
+  N0 = new Float32Array(cols * rows);
+  PH = new Float32Array(cols * rows);
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      N0[r * cols + c] = density(c, r, 0, 0);
+      PH[r * cols + c] = vnoise(c * 0.05 + 40, r * 0.06 - 12) * 6.283;
+    }
+  mask = new Float32Array(cols * rows);
+  maskDirty = true;
 }
 
-function paint() {
+// Masque des zones de texte : 1 dans le rectangle, puis une marge douce au bord irrégulier.
+function buildMask(rects) {
+  const m = new Float32Array(cols * rows);
+  for (const b of rects) {
+    if (b.width < 1 || b.height < 1) continue;
+    const ext = MARGIN + 10;
+    const c0 = Math.max(0, Math.floor((b.left - ext) / CW));
+    const c1 = Math.min(cols - 1, Math.ceil((b.right + ext) / CW));
+    const r0 = Math.max(0, Math.floor((b.top - ext) / CH));
+    const r1 = Math.min(rows - 1, Math.ceil((b.bottom + ext) / CH));
+    for (let r = r0; r <= r1; r++) {
+      const y = r * CH + CH / 2;
+      const oy = Math.max(b.top - y, 0, y - b.bottom);
+      for (let c = c0; c <= c1; c++) {
+        const x = c * CW + CW / 2;
+        const ox = Math.max(b.left - x, 0, x - b.right);
+        // Bord irrégulier : un peu de bruit lisse et un peu de hasard par case.
+        const j = (vnoise(c * 0.3, r * 0.3) - 0.5) * 14 + (hash(c, r) - 0.5) * 8;
+        const d = Math.sqrt(ox * ox + oy * oy) + j;
+        const v = d <= 0 ? 1 : d >= MARGIN ? 0 : 1 - smooth(d / MARGIN);
+        const i = r * cols + c;
+        if (v > m[i]) m[i] = v;
+      }
+    }
+  }
+  return m;
+}
+// Un élément effacé (opacité nulle ou caché, lui ou un parent) ne compte pas.
+function shown(e, root) {
+  for (let x = e; x && x !== root && x.nodeType === 1; x = x.parentElement) {
+    const cs = getComputedStyle(x);
+    if (cs.visibility === 'hidden' || cs.display === 'none' || +cs.opacity < 0.05) return false;
+  }
+  return true;
+}
+const rectsOf = (root, sel) =>
+  [...root.querySelectorAll(sel)]
+    .filter((e) => shown(e, root))
+    .map((e) => e.getBoundingClientRect())
+    .filter((b) => b.bottom > 0 && b.top < H && b.right > 0 && b.left < W);
+
+// Écrit une image complète dans out (pixels) : densité de base, respiration, remous, masque.
+function render(out, m, t, live) {
+  out.set(base);
   const Wd = cv.width;
   const Hd = cv.height;
-  const out = img.data;
-  out.set(base);
-  const [ir, ig, ib] = rgb(th.ink);
-  const cols = Math.ceil(W / CW) + 2;
-  const rows = Math.ceil(H / CH) + 2;
-  // La grille glisse avec le décalage : partie entière pour l'échantillonnage, reste pour le dessin.
-  const gx = Math.floor(M.ox / CW);
-  const gy = Math.floor(M.oy / CH);
-  const fx = M.ox - gx * CW;
-  const fy = M.oy - gy * CH;
-  const cx = W / 2;
-  const cy = H * 0.36;
-  const wv = M.wave;
-  const age = wv ? (M.t - wv.t0) / 1000 : 0;
-  const wAmp = wv ? 9 * Math.exp(-age * 1.6) : 0;
-  const k = 0.085; // échelle du bruit, en cases
-  const drift = M.t / 1000;
-  for (let r = -1; r < rows; r++) {
-    const y = r * CH + fy;
-    const dy = (y - cy) / H;
-    const wy = r - gy;
+  const [ir, ig, ib] = th.ink;
+  const breath = live ? 0.03 : 0;
+  const ts = t / 1000;
+  const waves = live ? ripples.filter((w) => ts - w.t0 < 1.2) : [];
+  for (let r = 0; r < rows; r++) {
+    const y = r * CH;
     const py = Math.round(y * dpr);
-    for (let c = -1; c < cols; c++) {
-      const x = c * CW + fx;
-      const dx = (x - cx) / W;
-      let sx = (c - gx) * k;
-      let sy = wy * k * 1.15;
-      if (wAmp > 0.3) {
-        const ex = x - wv.x;
-        const ey = y - wv.y;
-        const dd = Math.sqrt(ex * ex + ey * ey) + 0.001;
-        if (dd < 220) {
-          const w = (wAmp * Math.exp(-dd / 90) * Math.sin(dd * 0.07 - age * 7)) / dd;
-          sx += ex * w * 0.04;
-          sy += ey * w * 0.04;
+    for (let c = 0; c < cols; c++) {
+      const i = r * cols + c;
+      const mk = m[i];
+      if (mk > 0.97) continue;
+      let n = N0[i];
+      // Remous : la trame se déforme et frémit autour du point de contact, dans le sens du geste.
+      if (waves.length) {
+        const x = c * CW + CW / 2;
+        const yc = y + CH / 2;
+        let sx = 0;
+        let sy = 0;
+        let sh = 0;
+        for (const w of waves) {
+          const ex = x - w.x;
+          const ey = yc - w.y;
+          const al = ex * w.dx + ey * w.dy;
+          const ac = -ex * w.dy + ey * w.dx;
+          const d2 = w.dx || w.dy ? (al * al) / 2.4 + ac * ac : ex * ex + ey * ey;
+          if (d2 > 9000) continue;
+          const age = ts - w.t0;
+          const env = w.a * Math.exp(-age * 5.5) * Math.exp(-d2 / 2450);
+          if (env < 0.01) continue;
+          const dd = Math.sqrt(ex * ex + ey * ey) + 0.01;
+          const wave = Math.sin(dd * 0.16 - age * 15);
+          const ux = w.dx || ex / dd;
+          const uy = w.dy || ey / dd;
+          sx += ux * env * wave * 0.55;
+          sy += uy * env * wave * 0.55;
+          sh += env * wave * 0.16;
         }
+        if (sx || sy || sh) n = density(c, r, sx, sy) + sh;
       }
-      const n = 0.8 - Math.sqrt(dx * dx + dy * dy) * 1.6 + (fbm(sx + drift * 0.11, sy - drift * 0.07) - 0.5) * 1.5;
-      let i = Math.floor(n * SET.length);
-      if (i <= 0) continue;
-      if (i >= SET.length) i = SET.length - 1;
-      const al = Math.min(1, th.a0 + n * th.a1);
-      const px = Math.round(x * dpr);
-      const off = glyphs[i];
+      if (breath) n += breath * Math.sin(ts * 0.45 + PH[i]);
+      if (mk > 0) n *= 1 - 0.95 * mk;
+      let g = Math.floor(n * SET.length);
+      if (g <= 0) continue;
+      if (g >= SET.length) g = SET.length - 1;
+      const alpha = Math.min(1, th.a0 + n * th.a1) * (1 - 0.92 * mk);
+      const px = Math.round(c * CW * dpr);
+      const off = glyphs[g];
       for (let j = 0; j < off.length; j += 3) {
         const X = px + off[j];
         const Y = py + off[j + 1];
-        if (X < 0 || Y < 0 || X >= Wd || Y >= Hd) continue;
+        if (X >= Wd || Y >= Hd) continue;
         const q = (Y * Wd + X) * 4;
-        const f = al * off[j + 2];
+        const f = alpha * off[j + 2];
         out[q] += (ir - out[q]) * f;
         out[q + 1] += (ig - out[q + 1]) * f;
         out[q + 2] += (ib - out[q + 2]) * f;
       }
     }
   }
+}
+
+function paint(t = performance.now()) {
+  if (maskDirty) {
+    maskDirty = false;
+    mask = buildMask(rectsOf(document, MAIN_TEXT));
+  }
+  render(img.data, mask, t, !still);
   ctx.putImageData(img, 0, 0);
 }
 
+// Image fixe (sans masque) pour l'écran de démarrage, et repli des dialogues.
 function snapshot() {
   cv.toBlob((b) => {
     if (!b) return;
@@ -190,53 +268,41 @@ function snapshot() {
   });
 }
 
-// --- Boucle : 30 images/s pendant un geste, puis ralentit jusqu'à 9 images/s ---
+// --- Boucle : 30 images/s pendant un remous, 6 images/s au repos ---
 function frame(now) {
   raf = 0;
-  if (document.hidden || still) return;
-  const dt = Math.min(0.1, (now - (last || now)) / 1000);
-  last = now;
-  M.t = now;
-  // Inertie : la vitesse retombe comme dans un liquide ; dérive lente et naturelle au repos.
-  const damp = Math.exp(-dt * 1.9);
-  M.vx *= damp;
-  M.vy *= damp;
-  const dir = now / 23000;
-  M.ox += (M.vx + Math.cos(dir) * 5) * dt;
-  M.oy += (M.vy + Math.sin(dir * 1.3) * 3.5) * dt;
-  if (M.wave && now - M.wave.t0 > 2600) M.wave = null;
-  const speed = Math.hypot(M.vx, M.vy);
-  const busy = speed > 4 || M.wave;
-  if (busy) M.act = now;
-  // Retour progressif vers le rythme de repos, sur environ 2 s.
-  const calm = Math.min(1, (now - M.act) / 2000);
+  if (document.hidden || !cv) return;
+  if (still) {
+    if (maskDirty) paint(now);
+    return;
+  }
+  while (ripples.length && now / 1000 - ripples[0].t0 > 1.2) ripples.shift();
+  if (ripples.length) act = now;
+  const calm = Math.min(1, (now - act) / 1200);
   const fps = FPS_MAX + (FPS_IDLE - FPS_MAX) * calm;
-  if (now - lastDraw >= 1000 / fps - 4) {
+  if (maskDirty || now - lastDraw >= 1000 / fps - 4) {
     lastDraw = now;
-    paint();
+    paint(now);
   }
   raf = requestAnimationFrame(frame);
 }
 function run() {
-  if (!raf && !still && !document.hidden && cv) {
-    last = 0;
-    raf = requestAnimationFrame(frame);
-  }
+  if (!raf && cv && !document.hidden) raf = requestAnimationFrame(frame);
 }
 
-// Donne une poussée au champ (px/s), dans la direction du geste.
-export function pushBackdrop(vx, vy) {
-  if (still) return;
-  const lim = 1400;
-  M.vx = Math.max(-lim, Math.min(lim, M.vx + vx));
-  M.vy = Math.max(-lim, Math.min(lim, M.vy + vy));
-  M.act = performance.now();
+// Un remous au point (x, y), allongé dans la direction (dx, dy) ; force a de 0 à 1.
+function stir(x, y, dx, dy, a) {
+  if (still || !cv) return;
+  const l = Math.hypot(dx, dy);
+  ripples.push({ x, y, dx: l ? dx / l : 0, dy: l ? dy / l : 0, a: Math.max(0.15, Math.min(1, a)), t0: performance.now() / 1000 });
+  if (ripples.length > 10) ripples.shift();
+  act = performance.now();
   run();
 }
-function ripple(x, y) {
-  if (still) return;
-  M.wave = { x, y, t0: performance.now() };
-  M.act = M.wave.t0;
+
+// À appeler quand la page change (vue redessinée) : le masque des textes est recalculé.
+export function refreshBackdrop() {
+  maskDirty = true;
   run();
 }
 
@@ -250,10 +316,40 @@ export function drawBackdrop(force = false) {
   if (!force && w === w0 && Math.abs(h - h0) < 140) return;
   size = `${w}x${h}`;
   setup();
-  M.t = performance.now();
-  paint();
+  // Image fixe sans masque d'abord (écran de démarrage), puis la page masquée.
+  render(img.data, new Float32Array(cols * rows), 0, false);
+  ctx.putImageData(img, 0, 0);
   snapshot();
+  maskDirty = true;
   run();
+}
+
+// Fond fixe d'un dialogue plein écran (tutoriel, création guidée) : la même trame, sans
+// mouvement, avec le masque de ses propres textes. sel : ce qui doit rester lisible.
+const stills = new WeakMap();
+export function stillBackdrop(dlg, sel, delay = 60) {
+  if (!cv || !dlg) return;
+  clearTimeout(stills.get(dlg));
+  stills.set(
+    dlg,
+    setTimeout(() => {
+      if (!dlg.open) return;
+      const im = ctx.createImageData(cv.width, cv.height);
+      render(im.data, buildMask(rectsOf(dlg, sel)), 0, false);
+      const oc = document.createElement('canvas');
+      oc.width = cv.width;
+      oc.height = cv.height;
+      oc.getContext('2d').putImageData(im, 0, 0);
+      oc.toBlob((b) => {
+        if (!b || !dlg.open) return;
+        const old = dlg.dataset.trame;
+        const u = URL.createObjectURL(b);
+        dlg.style.setProperty('--trame', `url("${u}")`);
+        dlg.dataset.trame = u;
+        if (old) setTimeout(() => URL.revokeObjectURL(old), 1000);
+      });
+    }, delay),
+  );
 }
 
 export function initBackdrop() {
@@ -265,13 +361,8 @@ export function initBackdrop() {
   still = mq.matches;
   mq.addEventListener('change', () => {
     still = mq.matches;
-    if (still) {
-      cancelAnimationFrame(raf);
-      raf = 0;
-      M.vx = M.vy = 0;
-      M.wave = null;
-      paint();
-    } else run();
+    ripples.length = 0;
+    refreshBackdrop();
   });
   drawBackdrop(true);
   let tm = 0;
@@ -279,40 +370,47 @@ export function initBackdrop() {
     clearTimeout(tm);
     tm = setTimeout(() => drawBackdrop(), 150);
   });
-  document.addEventListener('visibilitychange', () => (document.hidden ? (cancelAnimationFrame(raf), (raf = 0)) : run()));
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    } else run();
+  });
 
-  // Défilement : le contenu monte, le champ suit le contenu.
-  let sy = scrollY;
-  let st = performance.now();
-  addEventListener(
-    'scroll',
-    () => {
-      const now = performance.now();
-      const d = scrollY - sy;
-      const dt = Math.max(16, now - st);
-      sy = scrollY;
-      st = now;
-      pushBackdrop(0, ((-d / dt) * 1000) * 0.18);
-    },
-    { passive: true },
-  );
-  // Souris et stylet : le champ suit le pointeur ; un appui fait une petite onde.
+  // Défilement : les textes bougent, le masque suit.
+  addEventListener('scroll', () => refreshBackdrop(), { passive: true });
+  // Souris et stylet : un remous derrière le pointeur, dans le sens du mouvement.
   let pp = null;
   addEventListener(
     'pointermove',
     (e) => {
-      if (e.pointerType === 'touch') return; // le doigt est suivi par touchmove (même pendant un défilement)
+      if (e.pointerType === 'touch') return;
       const now = performance.now();
-      if (pp) {
-        const dt = Math.max(8, now - pp.t);
-        pushBackdrop(((e.clientX - pp.x) / dt) * 1000 * 0.06, ((e.clientY - pp.y) / dt) * 1000 * 0.06);
-      }
+      if (!pp) pp = { x: e.clientX, y: e.clientY, t: now };
+      const dt = now - pp.t;
+      if (dt < 60) return;
+      const vx = (e.clientX - pp.x) / dt;
+      const vy = (e.clientY - pp.y) / dt;
+      const sp = Math.hypot(vx, vy);
+      if (sp > 0.15) stir(e.clientX, e.clientY, vx, vy, sp / 2.2);
       pp = { x: e.clientX, y: e.clientY, t: now };
     },
     { passive: true },
   );
-  addEventListener('pointerdown', (e) => ripple(e.clientX, e.clientY), { passive: true });
-  // Doigt : glissés dans les quatre directions.
+  addEventListener('pointerdown', (e) => stir(e.clientX, e.clientY, 0, 0, 0.6), { passive: true });
+  // Molette : un remous au pointeur, dans le sens du défilement du contenu.
+  let lw = 0;
+  addEventListener(
+    'wheel',
+    (e) => {
+      const now = performance.now();
+      if (now - lw < 70 || !pp) return;
+      lw = now;
+      stir(pp.x, pp.y, 0, -Math.sign(e.deltaY), (Math.min(1, Math.abs(e.deltaY) / 120) || 0.3) * 0.7);
+    },
+    { passive: true },
+  );
+  // Doigt : un remous sous le doigt, dans le sens du glissé.
   let tp = null;
   addEventListener(
     'touchstart',
@@ -328,9 +426,11 @@ export function initBackdrop() {
       const t = e.touches[0];
       if (!t || !tp) return;
       const now = performance.now();
-      const dt = Math.max(8, now - tp.t);
-      // Le défilement vertical est déjà compté par l'événement scroll : ici, surtout l'horizontal.
-      pushBackdrop(((t.clientX - tp.x) / dt) * 1000 * 0.12, ((t.clientY - tp.y) / dt) * 1000 * 0.04);
+      const dt = now - tp.t;
+      if (dt < 50) return;
+      const vx = (t.clientX - tp.x) / dt;
+      const vy = (t.clientY - tp.y) / dt;
+      stir(t.clientX, t.clientY, vx, vy, Math.hypot(vx, vy) / 2);
       tp = { x: t.clientX, y: t.clientY, t: now };
     },
     { passive: true },

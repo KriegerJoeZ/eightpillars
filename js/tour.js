@@ -12,6 +12,11 @@ import { sparkPath } from './chart.js';
 import { ART_BY_ID } from './catalog.js';
 import { pieceBg } from './cards.js';
 import { titleHTML, artDate } from './art.js';
+import { stillBackdrop } from './backdrop.js';
+
+// Textes du tutoriel : la trame du fond s'efface autour (image fixe, recalculée à chaque étape).
+const READ = '.tour-top, .tour-text, .tour-foot, .tour-in h1, .tour-in h2, .tour-in p, .ta-cap, .tc-h, .exits';
+let maskAt = -1;
 
 const STEPS = 8;
 const LAST = STEPS - 1;
@@ -121,6 +126,7 @@ export function initTour(h) {
   });
   addEventListener('resize', () => {
     if (els) els.gw = 0; // largeur de la grille, remesurée au besoin
+    maskAt = -1;
   });
   dlg.addEventListener('wheel', onWheel, { passive: false });
   dlg.addEventListener('pointerdown', onDown);
@@ -133,6 +139,7 @@ export function openTour() {
   paul = buildPaul(getLang());
   ticked = new Set();
   pos = target = 0;
+  maskAt = -1;
   build();
   if (!dlg.open) dlg.showModal();
   dlg.querySelector('.tour-in').focus({ preventScroll: true });
@@ -351,6 +358,11 @@ function render(force) {
   const E = els;
   const g = paul.grid;
   const at = Math.round(pos);
+  // Arrivé sur une étape : le fond s'efface autour de ses textes.
+  if (Math.abs(pos - at) < 0.002 && at !== maskAt) {
+    maskAt = at;
+    stillBackdrop(dlg, READ, 120);
+  }
   E.dots.forEach((d, i) => (d.className = i === at ? 'on' : i < at ? 'past' : ''));
   op(E.skip, 1 - seg(6.4, 6.7));
   op(E.hint, 1 - seg(0.05, 0.35));

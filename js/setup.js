@@ -11,6 +11,11 @@ import { icon, logo } from './icons.js';
 import { guideGoal, guideQ, guidePillarNames } from './guide.js';
 import { composeHTML, mountCompose } from './compose.js';
 import { paulGrid } from './paul.js';
+import { stillBackdrop } from './backdrop.js';
+
+// Ce qui doit rester lisible sur le fond : la trame s'efface autour.
+const READ = '.tour-top, .su-lead, .cmp, .su-body textarea, .su-body input, .su-date, .su-ex, .su-chips li, .su-uw small';
+const calm = () => dlg && stillBackdrop(dlg, READ, 600); // après l'entrée animée (0,45 s)
 
 const STEPS = 3;
 const PAUL_DATE = '2027-06-30';
@@ -180,6 +185,7 @@ function paintPillars(added = false) {
   comp = full ? null : mountCompose(w, pillarHints(g), { onEnter: addPillar });
   const nb = dlg.querySelector('[data-k="done"]');
   if (nb) nb.disabled = !n;
+  calm();
   if (added) {
     const last = [...w.querySelectorAll('.su-chip')].pop();
     if (last) last.classList.add('pop');
@@ -257,6 +263,7 @@ function paint() {
   </div>`;
   paintMini();
   if (step === 2) paintPillars();
+  calm();
   const first = dlg.querySelector('.su-body textarea, .su-body input');
   if (first && !matchMedia('(pointer: coarse)').matches) first.focus({ preventScroll: true });
   else dlg.querySelector('.tour-nav .btn.primary:not([aria-disabled])').focus({ preventScroll: true });
