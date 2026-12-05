@@ -21,7 +21,7 @@ export function renderProgress(root) {
   const g = d.grid;
   const all = series(d);
   if (!all.length) {
-    root.innerHTML = `<section class="empty-state card"><div class="empty-mark">${icon('progress')}</div><h2>${t('pr.emptyTitle')}</h2><p class="muted">${t('pr.emptyText')}</p><button class="btn primary" data-k="go" data-v="today">${t('pr.emptyBtn')}</button><button class="link col-link" data-k="go" data-v="collection">${t('pr.colOpen')}</button></section>`;
+    root.innerHTML = `<section class="empty-state card"><div class="empty-mark">${icon('progress')}</div><h2>${t('pr.emptyTitle')}</h2><p class="muted">${t('pr.emptyText')}</p><button class="btn primary" data-k="go" data-v="today">${t('pr.emptyBtn')}</button><button class="link col-link" data-k="go" data-v="collection">${t('pr.collection')}</button></section>`;
     return;
   }
   const from = ui.range ? shiftDay(todayStr(), -(ui.range - 1)) : '0000-00-00';
@@ -109,7 +109,6 @@ function colCard(d) {
   return `<button class="card stat col-card" data-k="go" data-v="collection">
     <span class="eyebrow">${t('pr.collection')}</span>
     <span class="col-row">${thumb}<span><span class="mid num">${c.owned.length}<small> / ${ART.length}</small></span></span></span>
-    <span class="link">${t('pr.colOpen')}${icon('right')}</span>
   </button>`;
 }
 

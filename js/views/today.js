@@ -6,8 +6,9 @@ import { esc, sg, todayStr, shiftDay, debounce } from '../util.js';
 import { icon } from '../icons.js';
 import { piece, texStyle } from '../art.js';
 import { pieceState } from '../cards.js';
+import { toggleRules } from './collection.js';
 
-const ui = { date: todayStr(), forget: null };
+const ui = { date: todayStr(), forget: null, note: null };
 export const resetToday = () => {
   ui.date = todayStr();
   ui.forget = null;
@@ -20,15 +21,13 @@ function scoreCard(d) {
   const v = dayView(d, date);
   const s = score(v);
   const miss = v.planned.length - v.done.length;
-  let status;
-  if (v.rec) {
-    status =
-      ui.forget === date
-        ? `<div class="status"><span>${t('today.forgetQ')}</span><span class="row-btns"><button class="btn sm" data-k="forget2">${t('today.forgetYes')}</button><button class="btn sm ghost" data-k="forget0">${t('ed.cancel')}</button></span></div>`
-        : `<div class="status ok"><span class="okmark">${icon('check')}</span><span>${t('today.counted')}</span><button class="link" data-k="forget">${t('today.forget')}</button></div>`;
-  } else {
-    status = `<div class="status"><span class="muted">${t('today.notCounted')}</span><button class="btn sm" data-k="validate">${t('today.validate')}</button></div>`;
-  }
+  // Interrupteur « journée comptée » : l'éteindre retire le jour de la courbe (après confirmation
+  // s'il contient des cases cochées ou une note, qui seraient effacées).
+  const on = !!v.rec;
+  const status =
+    ui.forget === date
+      ? `<div class="status"><span>${t('today.forgetQ')}</span><span class="row-btns"><button class="btn sm" data-k="forget2">${t('today.forgetYes')}</button><button class="btn sm ghost" data-k="forget0">${t('ed.cancel')}</button></span></div>`
+      : `<div class="status${on ? ' ok' : ''}"><span id="count-l"${on ? '' : ' class="muted"'}>${t(on ? 'today.counted' : 'today.notCounted')}</span><button class="switch" role="switch" aria-checked="${on}" aria-labelledby="count-l" data-k="count"><i></i></button></div>`;
   const pct = v.planned.length ? v.done.length / v.planned.length : 0;
   return `<div class="card score-card">
     <div class="score-top"><span class="eyebrow">${t('today.score')}</span>
@@ -78,16 +77,23 @@ export function renderToday(root) {
     <div class="today-grid">
       <div id="score-wrap" class="a-score">${scoreCard(d)}</div>
       <div class="a-main">
-        <h2 class="section-t">${t('today.actions')}</h2>
         ${groups || `<p class="muted card pad">${t('today.none')}</p>`}
       </div>
-      <div class="card journal a-journal">
-        <label class="eyebrow" for="note">${t('today.journal')}</label>
-        <textarea id="note" rows="4" maxlength="4000" placeholder="${esc(t('today.journalPh'))}">${esc(v.rec ? v.rec.note : '')}</textarea>
-        <span class="saved muted" id="note-saved" aria-live="polite"></span>
-      </div>
+      ${journal(v, date)}
     </div>
   </div>`;
+}
+
+// Note du jour : un simple bouton, qui déroule le champ de texte (ouvert d'office s'il y a déjà une note).
+function journal(v, date) {
+  const note = v.rec ? v.rec.note : '';
+  if (!note && ui.note !== date)
+    return `<button class="btn ghost wide note-btn a-journal" data-k="note-open">${icon('note')}<span>${t('today.addNote')}</span></button>`;
+  return `<div class="card journal a-journal">
+        <label class="eyebrow" for="note">${t('today.journal')}</label>
+        <textarea id="note" rows="4" maxlength="4000" placeholder="${esc(t('today.journalPh'))}">${esc(note)}</textarea>
+        <span class="saved muted" id="note-saved" aria-live="polite"></span>
+      </div>`;
 }
 
 const saveNote = debounce((el) => {
@@ -149,6 +155,7 @@ export function bindToday(root, { go, rerender }) {
     if (!b || !root.contains(b)) return;
     const k = b.dataset.k;
     if (k === 'go') go(b.dataset.v);
+    else if (k === 'rules') toggleRules();
     else if (k === 'tg') {
       // Position du doigt dans la case (0…1), gardée pour la future carte de chaleur.
       let at = null;
@@ -170,10 +177,18 @@ export function bindToday(root, { go, rerender }) {
     } else if (k === 'tday') {
       resetToday();
       rerender();
-    } else if (k === 'validate') store.validateDay(ui.date);
-    else if (k === 'forget') {
-      ui.forget = ui.date;
-      repaintScore();
+    } else if (k === 'count') {
+      const v = dayView(store.data(), ui.date);
+      if (!v.rec) store.validateDay(ui.date);
+      else if (v.done.length || v.rec.note.trim()) {
+        ui.forget = ui.date;
+        repaintScore();
+      } else store.forgetDay(ui.date);
+    } else if (k === 'note-open') {
+      ui.note = ui.date;
+      rerender();
+      const n = document.getElementById('note');
+      if (n) n.focus();
     } else if (k === 'forget0') {
       ui.forget = null;
       repaintScore();

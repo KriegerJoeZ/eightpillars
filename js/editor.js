@@ -4,6 +4,7 @@ import { t, WEEK_ORDER, dayShort, dayLong } from './i18n.js';
 import { ALL_DAYS, WEEKDAYS } from './model.js';
 import { esc } from './util.js';
 import { icon } from './icons.js';
+import { guideGoal, guideQ, guideEx } from './guide.js';
 
 let dlg;
 let ED = null;
@@ -55,19 +56,23 @@ export function openEditor({ kind, p, a }) {
   let sub = '';
   let value;
   let max;
+  let ph; // consigne du modèle guidé, en gris, jamais enregistrée
   if (kind === 'goal') {
     title = t('ed.goalTitle');
     value = g.goal;
+    ph = guideGoal();
     max = 200;
   } else if (kind === 'pillar') {
     title = t('ed.pillarTitle', p + 1);
     value = g.pillars[p].name;
+    ph = guideQ(p);
     max = 80;
   } else {
     const x = g.pillars[p].actions[a];
     title = t('ed.actionTitle', g.pillars[p].name.trim() || t('grid.pillar', p + 1), a + 1);
     sub = t('ed.actionSub');
     value = x.t;
+    ph = guideEx(p, a);
     max = 160;
     ED.d = x.d.slice();
   }
@@ -75,7 +80,7 @@ export function openEditor({ kind, p, a }) {
     <div class="grab" aria-hidden="true"></div>
     <header class="sheet-h"><h2 id="ed-t">${esc(title)}</h2><button type="button" class="icon-btn" data-k="cancel" aria-label="${t('st.close')}">${icon('close')}</button></header>
     ${sub ? `<p class="muted">${esc(sub)}</p>` : ''}
-    <textarea id="ed-x" rows="3" maxlength="${max}">${esc(value)}</textarea>
+    <textarea id="ed-x" rows="3" maxlength="${max}" placeholder="${esc(ph)}">${esc(value)}</textarea>
     ${
       kind === 'action'
         ? `<span class="eyebrow">${t('ed.days')}</span><div class="days" id="ed-days"></div>

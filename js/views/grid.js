@@ -12,6 +12,7 @@ import { icon } from '../icons.js';
 import { openEditor } from '../editor.js';
 import { piece, rarLabel } from '../art.js';
 import { artOf } from '../cards.js';
+import { guideGoal, guideQ, guideEx } from '../guide.js';
 
 export const desktopMQ = matchMedia('(min-width: 900px)');
 const ui = { zoom: null, mode: 'check' };
@@ -28,7 +29,7 @@ function cell(d, b, c, cx) {
   const g = d.grid;
   if (b === 4 && c === 4) {
     const tx = g.goal.trim();
-    return `<button class="cell goal${tx ? '' : ' empty'}" data-k="goal"><span class="tx">${tx ? esc(tx) : t('grid.goal')}</span></button>`;
+    return `<button class="cell goal${tx ? '' : ' empty'}" data-k="goal"><span class="tx">${tx ? esc(tx) : esc(guideGoal())}</span></button>`;
   }
   if (b === 4 || c === 4) {
     const p = POS.indexOf(b === 4 ? c : b);
@@ -37,14 +38,14 @@ function cell(d, b, c, cx) {
     const q = b !== 4 && d.cards.pillars[p];
     const art = q && artOf(q.img);
     const badge = art ? `<span class="pc-n num" title="${esc(rarLabel(art.rarity))}">${q.won.filter(Boolean).length}/8</span>` : '';
-    return `<button class="cell pillar${tx ? '' : ' empty'}${art ? ' framed rar-' + art.rarity : ''}" data-k="pillar" data-p="${p}"><span class="tx">${tx ? esc(tx) : t('grid.pillar', p + 1)}</span>${badge}</button>`;
+    return `<button class="cell pillar${tx ? '' : ' empty'}${art ? ' framed rar-' + art.rarity : ''}" data-k="pillar" data-p="${p}"><span class="tx">${tx ? esc(tx) : esc(guideQ(p))}</span>${badge}</button>`;
   }
   const p = POS.indexOf(b);
   const a = POS.indexOf(c);
   const x = g.pillars[p].actions[a];
   const tx = x.t.trim();
   if (!tx)
-    return `<button class="cell action empty" data-k="action" data-p="${p}" data-a="${a}" aria-label="${esc(t('grid.addTo', pname(g, p)))}"><span class="plus">+</span></button>`;
+    return `<button class="cell action empty" data-k="action" data-p="${p}" data-a="${a}" aria-label="${esc(t('grid.addTo', pname(g, p)))}"><span class="tx ex">${esc(guideEx(p, a))}</span></button>`;
   const id = idOf(p, a);
   const done = cx.done.has(id);
   const pz = piece(d, p, a);
@@ -90,7 +91,7 @@ export function renderGrid(root) {
   const g = d.grid;
   const v = dayView(d, todayStr());
   const cx = { done: new Set(v.done), planned: new Set(v.planned), check: ui.mode === 'check' };
-  const hint = cx.check ? `<p class="muted hint">${t('grid.hintCheck')}</p>` : '';
+  const hint = '';
   if (desktopMQ.matches) {
     root.innerHTML = `<div class="grid-view desk">${modeSwitch()}${hint}
       <div class="mandala">${Array.from({ length: 9 }, (_, b) => block(d, b, cx)).join('')}</div></div>`;
@@ -102,14 +103,12 @@ export function renderGrid(root) {
     return;
   }
   const b = ui.zoom;
-  const title = b === 4 ? t('grid.center') : pname(g, POS.indexOf(b));
   root.innerHTML = `<div class="grid-view zoomed">
     <div class="zoom-h">
       <button class="pill-btn" data-k="unzoom">${icon('left')}<span>${t('grid.all')}</span></button>
       <span class="zoom-nav"><button class="icon-btn" data-k="step" data-d="-1" aria-label="${t('grid.prevBlock')}">${icon('left')}</button><button class="icon-btn" data-k="step" data-d="1" aria-label="${t('grid.nextBlock')}">${icon('right')}</button></span>
     </div>
     ${modeSwitch()}
-    <h2 class="zoom-t">${esc(title)}</h2>
     <div class="zoom-grid">${block(d, b, cx)}</div>
     ${hint}</div>`;
 }

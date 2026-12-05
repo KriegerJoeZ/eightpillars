@@ -8,6 +8,16 @@ import { esc } from '../util.js';
 import { icon } from '../icons.js';
 import { cardHTML, mini3, rarLabel, artTitle } from '../art.js';
 
+// Le bouton « i » déplie l'explication des cartes.
+const ui = { rules: false };
+export function toggleRules() {
+  ui.rules = !ui.rules;
+  const s = document.getElementById('col-rules');
+  const b = document.querySelector('[data-k="rules"]');
+  if (s) s.hidden = !ui.rules;
+  if (b) b.setAttribute('aria-expanded', String(ui.rules));
+}
+
 const pname = (g, i) => g.pillars[i].name.trim() || t('grid.pillar', i + 1);
 
 function current(d, p) {
@@ -43,17 +53,17 @@ export function renderCollection(root) {
   const cur = d.grid.pillars.map((_, p) => current(d, p)).join('');
   root.innerHTML = `<div class="collection">
     <div class="sub-h"><button class="pill-btn" data-k="go" data-v="progress">${icon('left')}<span>${t('col.back')}</span></button></div>
-    <header class="col-h"><h1>${t('col.title')}</h1><span class="big num">${t('col.count', c.owned.length, ART.length)}</span></header>
+    <header class="col-h"><h1>${t('col.title')}</h1><button class="icon-btn info-btn" data-k="rules" aria-expanded="${ui.rules}" aria-controls="col-rules" aria-label="${esc(t('col.rulesT'))}">${icon('info')}</button><span class="big num">${t('col.count', c.owned.length, ART.length)}</span></header>
+    <section class="card rules" id="col-rules"${ui.rules ? '' : ' hidden'}>
+      <h2>${t('col.rulesT')}</h2>
+      <p>${t('col.rules1')}</p><p>${t('col.rules2')}</p><p>${t('col.rules3')}</p>
+    </section>
     ${losses.map((e) => `<p class="card loss small">${t('col.lost', esc(artTitle(ART_BY_ID[e.id])), esc(pname(d.grid, e.p)))} <span class="muted">${esc(fmtDate(e.at, { day: 'numeric', month: 'short' }))}</span></p>`).join('')}
     <h2 class="section-t">${t('col.current')}</h2>
     <div class="cur-list">${cur}</div>
     <h2 class="section-t">${t('col.mine')}</h2>
     ${owned.length ? `<div class="cards-grid">${owned.map((x) => cardHTML(ART_BY_ID[x.id], { at: x.at })).join('')}</div>` : `<p class="card pad muted">${t('col.empty')}</p>`}
-    <section class="card rules">
-      <h2>${t('col.rulesT')}</h2>
-      <p>${t('col.rules1')}</p><p>${t('col.rules2')}</p><p>${t('col.rules3')}</p>
-      <button class="link" data-k="go" data-v="credits">${t('col.credits')}</button>
-    </section>
+    <p class="col-foot"><button class="link" data-k="go" data-v="credits">${t('col.credits')}</button></p>
   </div>`;
 }
 
