@@ -134,9 +134,13 @@ export function actionRates(data, today = todayStr(), n = 30) {
 export function currentStreak(data) {
   let n = 0;
   let c = data.days[todayStr()] ? todayStr() : shiftDay(todayStr(), -1);
-  while (data.days[c]) {
+  // Au plus autant de tours que de journées enregistrées (sortie garantie, même avec une date illisible).
+  const max = Object.keys(data.days).length;
+  while (n < max && data.days[c]) {
     n++;
-    c = shiftDay(c, -1);
+    const prev = shiftDay(c, -1);
+    if (!(prev < c)) break;
+    c = prev;
   }
   return n;
 }

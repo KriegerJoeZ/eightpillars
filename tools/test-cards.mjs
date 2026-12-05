@@ -1,8 +1,8 @@
 // Tests du moteur des cartes, en simulant des semaines. Lancer : node tools/test-cards.mjs
-import { normGrid, idOf } from '../js/model.js';
+import { normGrid, idOf, currentStreak } from '../js/model.js';
 import { initCards, sync, pieceState, draw, BONUS, RARITIES, mondayOf, normCards } from '../js/cards.js';
 import { ART, ART_BY_ID } from '../js/catalog.js';
-import { shiftDay, prng } from '../js/util.js';
+import { shiftDay, prng, todayStr } from '../js/util.js';
 
 let fails = 0;
 const ok = (cond, msg) => {
@@ -148,6 +148,58 @@ console.log('Import et normalisation');
   const bad = JSON.parse(JSON.stringify(d.cards));
   bad.owned = [{ id: 'inconnu', p: 0 }, { id: ART[0].id, p: 9 }];
   ok(normCards(bad).owned.length === 0, 'cartes invalides écartées');
+}
+
+// --- Robustesse : aucune boucle sans fin, même dans les cas limites ---
+console.log('Robustesse');
+{
+  // Grille en partie vide, sans clé « cards » (comme un ancien fichier ou une grille injectée).
+  const names = ['Bla', 'LOREM IPSUM', 'X1'];
+  const g = { goal: 'x', pillars: Array.from({ length: 8 }, (_, p) => ({ name: names[p] || '', actions: Array.from({ length: 8 }, (_, a) => ({ t: p < 3 && a < 4 ? `a${a}` : '', d: [0, 1, 2, 3, 4, 5, 6] })) })) };
+  const d = { grid: normGrid(g), days: {}, clicks: [] };
+  d.cards = normCards(undefined) || initCards('2026-12-05');
+  const t0 = Date.now();
+  const ev = sync(d, '2026-12-05', prng(3));
+  ok(ev.filter((e) => e.k === 'draw').length === 3 && d.cards.pillars.filter((q) => q.img).length === 3, 'grille partielle sans cartes : un tableau par pilier suivi');
+  for (let i = 0; i < 21; i++) {
+    const day = shiftDay('2026-12-05', i);
+    const ids = ['p0a0', 'p0a1', 'p0a2', 'p0a3', 'p1a0', 'p2a0'];
+    d.days[day] = { planned: ids.slice(), done: ids.slice(), note: '' };
+    sync(d, day, prng(i));
+  }
+  ok(Date.now() - t0 < 3000, 'grille partielle sans cartes : trois semaines simulées sans blocage');
+  // Date de départ très ancienne : la synchro rattrape sans tourner indéfiniment.
+  const old = { grid: normGrid(g), days: {}, clicks: [] };
+  old.cards = initCards('1990-01-01');
+  const t1 = Date.now();
+  sync(old, '2026-12-05', prng(5));
+  ok(Date.now() - t1 < 5000 && old.cards.settled === mondayOf('2026-12-05'), 'départ très ancien : synchro bornée');
+}
+{
+  // Pool d'œuvres épuisé : tout est déjà collectionné.
+  const c = initCards(MON);
+  c.owned = ART.map((a) => ({ id: a.id, p: 0, at: MON, perfect: false }));
+  ok(draw(c, 0, prng(1)) === null, 'pool épuisé : aucun tirage, sans blocage');
+  // Une seule œuvre restante, avec des tirages extrêmes (0, presque 1, NaN, 1).
+  const last = ART[ART.length - 1];
+  c.owned = ART.filter((a) => a.id !== last.id).map((a) => ({ id: a.id, p: 0, at: MON, perfect: false }));
+  for (const r of [() => 0, () => 0.9999999, () => NaN, () => 1]) ok(draw(c, 0, r) === last.id, `une seule œuvre restante : tirée (rng ${r()})`);
+  // Bonus hors bornes : on retombe sur les chances de base.
+  c.owned = [];
+  c.pillars[0].bonus = 9;
+  ok(!!ART_BY_ID[draw(c, 0, prng(2))], 'bonus hors bornes : tirage valide');
+  c.pillars[0].bonus = 0;
+  // Une seule rareté encore disponible, pour chaque rareté.
+  for (const r of RARITIES) {
+    c.owned = ART.filter((a) => a.rarity !== r).map((a) => ({ id: a.id, p: 0, at: MON, perfect: false }));
+    ok(ART_BY_ID[draw(c, 0, prng(4))].rarity === r, `seule la rareté ${r} reste : tirée`);
+  }
+}
+{
+  // Série de jours : bornée par le nombre de journées enregistrées.
+  const d = { grid: normGrid({}), days: {} };
+  for (let i = 0; i < 400; i++) d.days[shiftDay(todayStr(), -i)] = { planned: [], done: [], note: '' };
+  ok(currentStreak(d) === 400, 'série de 400 jours comptée sans blocage');
 }
 
 console.log(fails ? `\n${fails} échec(s)` : '\nTout est bon.');

@@ -126,15 +126,23 @@ function pool(c, p) {
 export function draw(c, p, rng = Math.random) {
   const left = pool(c, p);
   if (!left.length) return null;
-  const w = BONUS[c.pillars[p].bonus] || BONUS[0];
-  const avail = RARITIES.map((r, i) => (left.some((a) => a.rarity === r) ? w[i] : 0));
+  const w = BONUS[c.pillars[p] && c.pillars[p].bonus] || BONUS[0];
+  // Poids de chaque rareté encore disponible ; aucune boucle ouverte : on parcourt au plus
+  // les 4 raretés, et on retombe sur un tirage uniforme si les poids sont inutilisables.
+  const avail = RARITIES.map((r, i) => (left.some((a) => a.rarity === r) ? Math.max(0, +w[i] || 0) : 0));
   const tot = avail.reduce((a, b) => a + b, 0);
-  let x = rng() * tot;
-  let ri = 0;
-  while (ri < 3 && x >= avail[ri]) x -= avail[ri++];
-  while (!avail[ri]) ri = (ri + 1) % 4;
+  const pick = (list) => list[Math.min(list.length - 1, Math.max(0, Math.floor((+rng() || 0) * list.length)))].id;
+  if (!(tot > 0)) return pick(left);
+  let x = (+rng() || 0) * tot;
+  let ri = -1;
+  for (let i = 0; i < avail.length; i++) {
+    if (!avail[i]) continue;
+    ri = i; // dernière rareté disponible, au cas où x atteindrait le total
+    if (x < avail[i]) break;
+    x -= avail[i];
+  }
   const cand = left.filter((a) => a.rarity === RARITIES[ri]);
-  return cand[Math.floor(rng() * cand.length) % cand.length].id;
+  return pick(cand.length ? cand : left);
 }
 
 function startImage(c, p, date, rng) {
@@ -202,8 +210,12 @@ export function sync(data, today = todayStr(), rng = Math.random) {
         }
       } else q.neg = 0;
     }
-    c.settled = shiftDay(m, 7);
+    const nx = shiftDay(m, 7);
+    if (!(nx > m)) break; // date illisible : on ne tourne jamais en rond
+    c.settled = nx;
   }
+  // Trop de semaines d'un coup (date de départ très ancienne) : on saute au lundi courant.
+  if (okD(cur) && c.settled < cur) c.settled = cur;
   // 2. Semaine en cours : un morceau se gagne dès la dernière occurrence faite
   //    (et se reperd si on décoche dans la même semaine).
   for (let p = 0; p < 8; p++) {
