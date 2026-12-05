@@ -34,6 +34,7 @@ export const resetGrid = () => {
 export function openBlock(p) {
   ui.level = 'block';
   ui.zoom = POS[p];
+  ui.mode = 'edit'; // la zone d'ajout est visible d'emblée
   ui.focus = true;
 }
 
@@ -192,10 +193,11 @@ function bar(left) {
 }
 const lvlBtn = (k, ic, label) => `<button class="pill-btn lvl-btn" data-k="${k}">${icon(ic)}<span>${label}</span></button>`;
 
-// Sélecteur discret « Cocher / Modifier ».
-function modeSwitch() {
+// Sélecteur discret « Cocher / Modifier ». Dans un pilier encore sans action, « Modifier »
+// s'appelle « Ajouter » (même comportement).
+function modeSwitch(add = false) {
   const b = (m, k) => `<button class="${ui.mode === m ? 'on' : ''}" data-k="mode" data-m="${m}" aria-pressed="${ui.mode === m}">${t(k)}</button>`;
-  return `<div class="seg grid-mode" role="group" aria-label="${esc(t('grid.modeLabel'))}">${b('check', 'grid.modeCheck')}${b('edit', 'grid.modeEdit')}</div>`;
+  return `<div class="seg grid-mode" role="group" aria-label="${esc(t('grid.modeLabel'))}">${b('check', 'grid.modeCheck')}${b('edit', add ? 'grid.modeAdd' : 'grid.modeEdit')}</div>`;
 }
 
 export function renderGrid(root) {
@@ -204,10 +206,14 @@ export function renderGrid(root) {
   const cx = { done: new Set(v.done), planned: new Set(v.planned), check: ui.mode === 'check', rates: store.prefs.heat ? actionRates(d) : null };
   const heatCls = cx.rates ? ' heat-on' : '';
   if (ui.level === 'block' && ui.zoom !== null) {
-    root.innerHTML = `<div class="grid-view zoomed${heatCls}">
+    // La zone d'écriture n'apparaît qu'en mode Modifier ; le bloc rapetisse alors pour lui laisser la place.
+    const add = ui.mode === 'edit' ? adder(d, ui.zoom) : '';
+    const P = d.grid.pillars[POS.indexOf(ui.zoom)];
+    const none = !P.actions.some((x) => x.t.trim());
+    root.innerHTML = `<div class="grid-view zoomed${add ? ' editing' : ''}${heatCls}">
       ${bar(lvlBtn('unzoom', 'left', t('grid.pillars')))}
-      <div class="zoom-row"><button class="icon-btn" data-k="step" data-d="-1" aria-label="${t('grid.prevBlock')}">${icon('left')}</button>${modeSwitch()}<button class="icon-btn" data-k="step" data-d="1" aria-label="${t('grid.nextBlock')}">${icon('right')}</button></div>
-      <div class="zoom-grid">${block(d, ui.zoom, cx)}</div>${adder(d, ui.zoom)}</div>`;
+      <div class="zoom-row"><button class="icon-btn" data-k="step" data-d="-1" aria-label="${t('grid.prevBlock')}">${icon('left')}</button>${modeSwitch(none)}<button class="icon-btn" data-k="step" data-d="1" aria-label="${t('grid.nextBlock')}">${icon('right')}</button></div>
+      <div class="zoom-grid">${block(d, ui.zoom, cx)}</div>${add}</div>`;
     mountAdder(root, d);
     popChanges(root, d);
     return;
@@ -481,8 +487,18 @@ export function bindGrid(root, { rerender }) {
       const nb = root.querySelector('[data-k="heat"]');
       if (nb) nb.focus({ preventScroll: true });
     } else if (k === 'mode') {
+      if (ui.mode === btn.dataset.m) return;
+      const z0 = root.querySelector('.zoom-grid');
+      const from = z0 && z0.getBoundingClientRect();
       ui.mode = btn.dataset.m;
+      if (ui.mode === 'edit') ui.focus = true;
       rerender();
+      // Le bloc passe en douceur de son ancienne taille à la nouvelle ; la zone d'écriture apparaît.
+      if (ui.level === 'block') {
+        flip(root.querySelector('.zoom-grid'), from, 320);
+        const ga = root.querySelector('.g-add');
+        if (ga && !reducedMotion()) ga.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: 80, easing: EASE, fill: 'backwards' });
+      }
       const nb = root.querySelector(`[data-k="mode"][data-m="${ui.mode}"]`);
       if (nb) nb.focus({ preventScroll: true });
     } else if (k === 'step') {

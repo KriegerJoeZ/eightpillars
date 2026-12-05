@@ -3176,6 +3176,33 @@ dialog {
   height: 18px;
 }
 
+/* Mode Modifier : le bloc rapetisse pour que la zone d'écriture tienne dans l'écran. */
+.zoomed.editing .zoom-grid {
+  width: min(78%, 40dvh);
+  margin: 0 auto;
+}
+.zoomed.editing .zoom-grid .cell {
+  border-radius: 14px;
+  padding: 7px;
+  font-size: 12px;
+}
+.zoomed.editing .zoom-grid .blk {
+  gap: 6px;
+}
+.zoomed.editing .g-add {
+  margin-top: 14px;
+  gap: 8px;
+}
+.g-add-row .btn {
+  padding: 0 16px;
+}
+.g-add .day-pill {
+  width: 32px;
+  height: 32px;
+}
+.g-add .g-days {
+  gap: 4px;
+}
 /* Sur grand écran, la zone d'ajout se place à droite du bloc ouvert (pas besoin de défiler). */
 @media (min-width: 1000px) {
   .zoomed:has(.g-add) {
@@ -3193,6 +3220,14 @@ dialog {
   .zoomed:has(.g-add) > .grid-bar {
     width: 100%;
     margin: 0 0 8px;
+  }
+  .zoomed.editing .zoom-grid {
+    width: auto;
+  }
+  .zoomed.editing .zoom-grid .cell {
+    border-radius: 18px;
+    padding: 10px;
+    font-size: 13.5px;
   }
   .zoomed > .g-add {
     grid-column: 2;
