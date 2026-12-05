@@ -32,7 +32,7 @@ export const mondayOf = (date) => {
   return ymd(d);
 };
 
-const freshPillar = () => ({ img: null, won: Array(8).fill(null), missed: false, bonus: 0, neg: 0, started: null });
+export const freshPillar = () => ({ img: null, won: Array(8).fill(null), missed: false, bonus: 0, neg: 0, started: null });
 
 export function initCards(start = todayStr()) {
   return { v: 1, from: start, settled: mondayOf(start), pillars: Array.from({ length: 8 }, freshPillar), owned: [], log: [] };

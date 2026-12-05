@@ -187,3 +187,52 @@ export function exportPayload(data) {
     clicks: data.clicks,
   };
 }
+
+// --- Ajout / suppression dans la grille ---
+// Les cases ont des places fixes : un pilier ou une action garde toujours son identifiant pNaM
+// (on ne réordonne jamais). Ajouter prend la première place libre ; supprimer vide la place et
+// efface son historique (journées, clics), pour qu'une action ajoutée plus tard au même endroit
+// n'hérite d'aucune coche.
+const filled = (a) => !!a.t.trim();
+export const pillarUsed = (p) => !!p.name.trim() || p.actions.some(filled);
+export const firstFreePillar = (grid) => grid.pillars.findIndex((p) => !pillarUsed(p));
+export const firstFreeAction = (grid, p) => grid.pillars[p].actions.findIndex((a) => !filled(a));
+
+// Retire de toutes les journées et des clics les identifiants qui vérifient match(id).
+export function purgeIds(data, match) {
+  for (const k of Object.keys(data.days)) {
+    const r = data.days[k];
+    r.planned = r.planned.filter((id) => !match(id));
+    r.done = r.done.filter((id) => !match(id));
+  }
+  if (Array.isArray(data.clicks)) data.clicks = data.clicks.filter((c) => !match(c.id));
+}
+
+// Le pilier a-t-il un passé : une coche, ou un tableau entamé ?
+export function pillarHasHistory(data, p) {
+  const pre = `p${p}a`;
+  const q = data.cards && data.cards.pillars[p];
+  return Object.values(data.days).some((r) => r.done.some((id) => id.startsWith(pre))) || !!(q && q.won.some(Boolean));
+}
+
+export function removeAction(data, p, a) {
+  const x = data.grid.pillars[p].actions[a];
+  x.t = '';
+  x.d = ALL_DAYS.slice();
+  const id = idOf(p, a);
+  purgeIds(data, (y) => y === id);
+}
+
+// freshCards : remet à neuf l'état de cartes du pilier (le tableau en cours est perdu,
+// les cartes déjà gagnées restent dans la collection).
+export function removePillar(data, p, freshCards) {
+  const P = data.grid.pillars[p];
+  P.name = '';
+  P.actions.forEach((x) => {
+    x.t = '';
+    x.d = ALL_DAYS.slice();
+  });
+  const pre = `p${p}a`;
+  purgeIds(data, (y) => y.startsWith(pre));
+  if (data.cards && freshCards) data.cards.pillars[p] = freshCards();
+}

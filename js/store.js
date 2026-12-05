@@ -1,6 +1,6 @@
 // État de l'appli et persistance locale (localStorage). Aucune donnée ne quitte l'appareil.
-import { normGrid, normDays, normClicks, emptyData, dayView, MAX_CLICKS } from './model.js';
-import { normCards, initCards, sync } from './cards.js';
+import { normGrid, normDays, normClicks, emptyData, dayView, MAX_CLICKS, firstFreePillar, firstFreeAction, removeAction, removePillar } from './model.js';
+import { normCards, initCards, sync, freshPillar } from './cards.js';
 import { todayStr, CLOCK, prng, pad2 } from './util.js';
 
 // Avec l'horloge de test (?clock=…), on travaille dans un espace séparé : les vraies données ne bougent pas.
@@ -122,6 +122,30 @@ export function setAction(p, a, t, d) {
   const x = data().grid.pillars[p].actions[a];
   x.t = t;
   x.d = d.slice().sort();
+  changed();
+}
+
+// Ajout à la première place libre ; renvoie la place prise (-1 si tout est plein).
+export function addPillar(name) {
+  const g = data().grid;
+  const p = firstFreePillar(g);
+  if (p < 0 || !name.trim()) return -1;
+  g.pillars[p].name = name.slice(0, 80);
+  changed();
+  return p;
+}
+export function addAction(p, t, d) {
+  const a = firstFreeAction(data().grid, p);
+  if (a < 0 || !t.trim()) return -1;
+  setAction(p, a, t.slice(0, 160), d);
+  return a;
+}
+export function deleteAction(p, a) {
+  removeAction(data(), p, a);
+  changed();
+}
+export function deletePillar(p) {
+  removePillar(data(), p, freshPillar);
   changed();
 }
 

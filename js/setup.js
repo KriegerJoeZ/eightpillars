@@ -1,59 +1,31 @@
 // Création guidée : un parcours court à l'ouverture d'une grille vide.
-// 1 objectif (+ date + signe de réussite), 2 pourquoi, 3 les 8 piliers, 4 une action par pilier, 5 départ.
-// On peut le quitter à tout moment : ce qui est écrit est gardé, le reste se complète dans la Grille.
-// Paul sert d'exemple à chaque étape (sa réponse en petit), plutôt que de longues consignes.
+// 1 objectif (+ date + signe de réussite), 2 pourquoi, 3 les piliers (de 1 à 8, un par un).
+// Les actions s'ajoutent ensuite dans la Grille, pilier par pilier.
+// On peut le quitter à tout moment : ce qui est écrit est gardé.
+// Une mini-grille en haut se remplit sous les yeux : objectif, piliers, actions.
 import * as store from './store.js';
 import { t, getLang, fmtDate } from './i18n.js';
-import { ALL_DAYS } from './model.js';
+import { POS } from './model.js';
 import { esc } from './util.js';
 import { icon } from './icons.js';
-import { guideGoal, guideQ } from './guide.js';
+import { guideGoal, guideQ, guidePillarNames } from './guide.js';
+import { composeHTML, mountCompose } from './compose.js';
 import { paulGrid } from './paul.js';
 
-const STEPS = 5;
+const STEPS = 3;
 const PAUL_DATE = '2027-06-30';
 const PAUL = {
   en: {
     sign: 'my name will top the end-of-year ranking.',
     why: 'Choose my master’s, and make my parents proud.',
-    acts: [
-      'When I get home from class, I review the day’s lectures.',
-      'When I sit at my desk, I do 10 exercises.',
-      'When it’s 10:45 pm, I go to bed.',
-      'When I wake up, I meditate for 10 minutes.',
-      'When I enter the lecture hall, I sit in the front row.',
-      'When I take the bus, I play a Spanish podcast.',
-      'When it’s Wednesday, I join the study group.',
-      'When I finish dinner, I pack my bag.',
-    ],
   },
   fr: {
     sign: 'mon nom sera en tête du classement de fin d’année.',
     why: 'Choisir mon master, et rendre fiers mes parents.',
-    acts: [
-      'Quand je rentre de cours, je relis le cours du jour.',
-      'Quand je m’assois au bureau, je fais 10 exercices.',
-      'Quand il est 22 h 45, je vais me coucher.',
-      'Quand je me réveille, je médite 10 minutes.',
-      'Quand j’entre en amphi, je m’assois au premier rang.',
-      'Quand je prends le bus, j’écoute un podcast en anglais.',
-      'Quand c’est mercredi, je vais au groupe de révision.',
-      'Quand je finis de dîner, je prépare mon sac.',
-    ],
   },
   es: {
     sign: 'mi nombre encabezará la clasificación de fin de curso.',
     why: 'Elegir mi máster y que mis padres estén orgullosos.',
-    acts: [
-      'Cuando vuelvo de clase, repaso los apuntes del día.',
-      'Cuando me siento al escritorio, hago 10 ejercicios.',
-      'Cuando son las 22:45, me voy a la cama.',
-      'Cuando me despierto, medito 10 minutos.',
-      'Cuando entro en clase, me siento en primera fila.',
-      'Cuando cojo el autobús, escucho un podcast en inglés.',
-      'Cuando es miércoles, voy al grupo de estudio.',
-      'Cuando termino de cenar, preparo la mochila.',
-    ],
   },
 };
 
@@ -61,18 +33,21 @@ let dlg;
 let step = 0;
 let hooks;
 let paul;
+let comp = null; // zone d'écriture des piliers
 let closedOnce = false; // fermé pendant cette visite : on ne le rouvre plus de soi-même
+let mini = null; // état précédent de la mini-grille, pour n'animer que ce qui change
 
 const P = () => PAUL[getLang()] || PAUL.en;
 const ex = (txt) => `<p class="su-ex">${icon('user')}<span><b>Paul</b> · ${esc(txt)}</span></p>`;
 const hasAction = (p) => p.actions.some((a) => a.t.trim());
+const named = (g) => g.pillars.filter((p) => p.name.trim()).length;
 
 // La grille est entièrement vide (rien d'écrit nulle part).
 export function gridIsBlank(g) {
   return !g.goal.trim() && !g.sign.trim() && !g.why.trim() && g.pillars.every((p) => !p.name.trim() && !hasAction(p));
 }
-// Le parcours n'est pas fini tant qu'un pilier n'a aucune action.
-export const setupUnfinished = (g) => g.pillars.some((p) => !hasAction(p));
+// Le parcours reste proposé tant qu'il n'y a ni objectif ni pilier.
+export const setupUnfinished = (g) => !g.goal.trim() || !named(g);
 export const setupAuto = () => !closedOnce;
 
 export function initSetup(h) {
@@ -84,11 +59,13 @@ export function initSetup(h) {
   document.body.appendChild(dlg);
   dlg.addEventListener('click', (e) => {
     const b = e.target.closest('[data-k]');
-    if (!b || b.disabled) return;
+    if (!b || b.disabled || b.getAttribute('aria-disabled') === 'true') return;
     const k = b.dataset.k;
     if (k === 'next') go(step + 1);
     else if (k === 'back') go(step - 1);
+    else if (k === 'add') addPillar();
     else if (k === 'later' || k === 'done') close(k);
+    else if (k === 'su-p') hooks.edit({ kind: 'pillar', p: +b.dataset.p });
   });
   // Chaque champ s'enregistre dès qu'on le quitte.
   dlg.addEventListener('change', (e) => saveField(e.target));
@@ -104,6 +81,11 @@ export function initSetup(h) {
     e.preventDefault();
     close('later');
   });
+  // Un pilier modifié ou supprimé depuis la feuille d'édition : on met la liste à jour.
+  store.subscribe(() => {
+    if (dlg.open && step === 2) paintPillars();
+    if (dlg.open) paintMini();
+  });
 }
 
 export function openSetup() {
@@ -111,7 +93,8 @@ export function openSetup() {
   paul = paulGrid(getLang());
   const g = store.data().grid;
   // On reprend là où il manque quelque chose.
-  step = !g.goal.trim() ? 0 : g.pillars.every((p) => p.name.trim()) ? 3 : 2;
+  step = !g.goal.trim() ? 0 : 2;
+  mini = null;
   paint();
   dlg.showModal();
 }
@@ -125,7 +108,9 @@ export function refreshSetup() {
 
 function close(how) {
   saveAll();
+  if (how === 'done' && comp && comp.value()) store.addPillar(comp.value());
   closedOnce = true;
+  comp = null;
   dlg.close();
   hooks.onClose(how);
 }
@@ -145,21 +130,82 @@ function saveField(el) {
     if (g.goal !== v) store.setGoal(v.slice(0, 200));
   } else if (f === 'date' || f === 'sign' || f === 'why') {
     if (g[f] !== v) store.setGoalMeta(f, v.slice(0, f === 'why' ? 300 : 200));
-  } else if (f === 'pillar') {
-    const p = +el.dataset.p;
-    if (g.pillars[p].name !== v) store.setPillar(p, v.slice(0, 80));
-  } else if (f === 'action') {
-    const p = +el.dataset.p;
-    const a = slotOf(g.pillars[p]);
-    const x = g.pillars[p].actions[a];
-    if (x.t !== v) store.setAction(p, a, v.slice(0, 160), x.t.trim() ? x.d : ALL_DAYS);
   }
 }
 const saveAll = () => dlg && dlg.querySelectorAll('[data-f]').forEach(saveField);
-// La case d'action modifiée ici : la première déjà remplie, sinon la première.
-const slotOf = (p) => Math.max(0, p.actions.findIndex((a) => a.t.trim()));
 
-const pname = (g, p) => g.pillars[p].name.trim() || t('grid.pillar', p + 1);
+function addPillar() {
+  if (!comp) return;
+  const v = comp.value();
+  if (!v) return comp.ta.focus();
+  if (store.addPillar(v) < 0) return;
+  paintPillars(true);
+}
+
+// Consignes de la zone des piliers : questions clés, question du prochain pilier, idées de Paul.
+function pillarHints(g) {
+  const nx = g.pillars.findIndex((p) => !p.name.trim());
+  const ideas = paul.pillars.map((p) => ({ t: `Paul · ${p.name}`, ex: true }));
+  const names = guidePillarNames().map((n) => ({ t: n, ex: true }));
+  const out = [t('su.key1'), t('su.key2')];
+  if (nx >= 0) out.push(guideQ(nx));
+  for (let i = 0; i < 4; i++) out.push(ideas[(i * 3 + named(g)) % 8], names[(i * 3 + 1 + named(g)) % 8]);
+  return out;
+}
+
+// La liste des piliers et la zone d'écriture (redessinées sans toucher au reste de l'étape).
+function paintPillars(added = false) {
+  const w = dlg.querySelector('#su-pw');
+  if (!w) return;
+  const g = store.data().grid;
+  const n = named(g);
+  const full = n >= 8;
+  const chips = g.pillars
+    .map((p, i) => (p.name.trim() ? `<li><button type="button" class="su-chip" data-k="su-p" data-p="${i}" aria-label="${esc(t('ed.pillarTitle', i + 1))} · ${esc(p.name)}">${esc(p.name)}${icon('note')}</button></li>` : ''))
+    .join('');
+  w.innerHTML = `${full ? '' : `<div class="su-add">${composeHTML({ id: 'su-px', max: 80, rows: 2, label: t('su.pillarsT') })}<button type="button" class="btn primary su-addb" data-k="add">${icon('plus')}${t('su.add')}</button></div>`}
+    <p class="su-count muted" aria-live="polite">${t('su.count', n)}</p>
+    <ul class="su-chips">${chips}</ul>`;
+  comp = full ? null : mountCompose(w, pillarHints(g), { onEnter: addPillar });
+  const nb = dlg.querySelector('[data-k="done"]');
+  if (nb) nb.disabled = !n;
+  if (added) {
+    const last = [...w.querySelectorAll('.su-chip')].pop();
+    if (last) last.classList.add('pop');
+    if (comp) comp.ta.focus({ preventScroll: true });
+  }
+}
+
+// Mini-grille 9 × 9 : cubes gris ; l'objectif écrit devient un contour blanc, un pilier un cube
+// blanc plein, une action un cube plus discret. Chaque changement rebondit brièvement.
+function paintMini() {
+  const w = dlg.querySelector('.su-mini');
+  if (!w) return;
+  const g = store.data().grid;
+  const st = [];
+  for (let b = 0; b < 9; b++)
+    for (let c = 0; c < 9; c++) {
+      let k = '';
+      if (b === 4 && c === 4) k = g.goal.trim() ? 'g' : '';
+      else if (b === 4 || c === 4) k = g.pillars[POS.indexOf(b === 4 ? c : b)].name.trim() ? 'p' : '';
+      else k = g.pillars[POS.indexOf(b)].actions[POS.indexOf(c)].t.trim() ? 'a' : '';
+      st.push(k);
+    }
+  const prev = mini;
+  mini = st;
+  if (!w.children.length)
+    w.innerHTML = Array.from({ length: 9 }, (_, b) => `<span>${Array.from({ length: 9 }, () => '<i></i>').join('')}</span>`).join('');
+  const cells = w.querySelectorAll('i');
+  st.forEach((k, i) => {
+    const el = cells[i];
+    el.className = k;
+    if (prev && k && prev[i] !== k) {
+      el.classList.remove('pop');
+      el.getBoundingClientRect();
+      el.classList.add('pop');
+    }
+  });
+}
 
 function body(g) {
   const L = P();
@@ -169,49 +215,38 @@ function body(g) {
       ${ex(paul.goal)}
       <label class="su-l">${t('su.date')}<input type="date" data-f="date" value="${esc(g.date)}"></label>
       <label class="su-l">${t('su.sign')}<input type="text" data-f="sign" maxlength="200" value="${esc(g.sign)}"></label>
-      ${ex(`${fmtDate(PAUL_DATE, { month: 'long', year: 'numeric' })} · ${L.sign}`)}
-      <div class="su-unsure"><button class="btn ghost" type="button" disabled aria-describedby="su-wip">${t('su.unsure')}</button><small id="su-wip" class="muted">Work in progress</small></div>`;
+      ${ex(`${fmtDate(PAUL_DATE, { month: 'long', year: 'numeric' })} · ${L.sign}`)}`;
   if (step === 1)
     return `<h2 id="su-t" class="su-q">${t('su.whyQ')}</h2>
       <input type="text" data-f="why" maxlength="300" value="${esc(g.why)}" aria-labelledby="su-t">
       ${ex(L.why)}`;
-  if (step === 2)
-    return `<h2 id="su-t" class="su-q">${t('su.pillarsT')}</h2>
-      <ul class="su-keys"><li>${t('su.key1')}</li><li>${t('su.key2')}</li></ul>
-      <ol class="su-list">${g.pillars
-        .map(
-          (p, i) => `<li><input type="text" data-f="pillar" data-p="${i}" maxlength="80" value="${esc(p.name)}" placeholder="${esc(guideQ(i))}" aria-label="${esc(t('grid.pillar', i + 1))}">
-          <small class="su-pe">${icon('user')}${esc(paul.pillars[i].name)}</small></li>`
-        )
-        .join('')}</ol>`;
-  if (step === 3)
-    return `<h2 id="su-t" class="su-q">${t('su.actT')}</h2>
-      <p class="su-form">${t('su.actForm')}</p>
-      <p class="su-test"><strong>${t('su.test')}</strong><small class="muted">${t('su.testSub')}</small></p>
-      <ol class="su-list">${g.pillars
-        .map(
-          (p, i) => `<li><span class="su-pn">${esc(pname(g, i))}</span><input type="text" data-f="action" data-p="${i}" maxlength="160" value="${esc(p.actions[slotOf(p)].t)}" placeholder="${esc(t('su.actPh'))}" aria-label="${esc(pname(g, i))}">
-          <small class="su-pe">${icon('user')}${esc(L.acts[i])}</small></li>`
-        )
-        .join('')}</ol>`;
-  const missing = g.pillars.map((p, i) => (hasAction(p) ? null : pname(g, i))).filter(Boolean);
-  return `<div class="su-end">${icon('logo')}<h2 id="su-t" class="su-q">${t('su.endT')}</h2>
-    <p>${t('su.end')}</p>
-    <p class="${missing.length ? 'muted' : 'su-ok'}">${missing.length ? esc(t('su.missing', missing.join(', '))) : t('su.ready')}</p></div>`;
+  return `<h2 id="su-t" class="su-q">${t('su.pillarsT')}</h2>
+    <p class="su-sub muted">${t('su.pillarsSub')}</p>
+    <div id="su-pw" class="su-pw"></div>`;
+}
+
+function nav() {
+  if (step === 0)
+    // « Je ne sais pas encore quoi viser » : visible mais pas encore branché (un toucher ne fait rien).
+    return `<div class="su-uw"><button class="btn primary su-unsure-b" type="button" aria-disabled="true" aria-describedby="su-wip">${t('su.unsure')}</button><small id="su-wip">Work in progress</small></div>
+      <button class="btn primary" data-k="next">${t('su.next')}${icon('right')}</button>`;
+  const back = `<button class="btn ghost" data-k="back">${t('su.back')}</button>`;
+  if (step === STEPS - 1) return `${back}<button class="btn primary" data-k="done">${t('su.continue')}${icon('right')}</button>`;
+  return `${back}<button class="btn primary" data-k="next">${t('su.next')}${icon('right')}</button>`;
 }
 
 function paint() {
   const g = store.data().grid;
   const dots = Array.from({ length: STEPS }, (_, i) => `<i class="${i === step ? 'on' : i < step ? 'past' : ''}"></i>`).join('');
-  const last = step === STEPS - 1;
+  comp = null;
   dlg.innerHTML = `<div class="tour-in su-in">
-    <header class="tour-top"><span class="dots" aria-hidden="true">${dots}</span>${last ? '' : `<button class="link" data-k="later">${t('su.later')}</button>`}</header>
+    <header class="tour-top"><span class="dots" aria-hidden="true">${dots}</span><span class="su-mini" aria-hidden="true"></span><button class="link" data-k="later">${t('su.later')}</button></header>
     <div class="su-body enter">${body(g)}</div>
-    <div class="tour-nav">${step > 0 ? `<button class="btn ghost" data-k="back">${t('su.back')}</button>` : '<span></span>'}${
-      last ? `<button class="btn primary" data-k="done">${t('su.go')}</button>` : `<button class="btn primary" data-k="next">${t('su.next')}${icon('right')}</button>`
-    }</div>
+    <div class="tour-nav${step === 0 ? ' su-nav0' : ''}">${nav()}</div>
   </div>`;
+  paintMini();
+  if (step === 2) paintPillars();
   const first = dlg.querySelector('.su-body textarea, .su-body input');
   if (first && !matchMedia('(pointer: coarse)').matches) first.focus({ preventScroll: true });
-  else dlg.querySelector('.btn.primary').focus({ preventScroll: true });
+  else dlg.querySelector('.tour-nav .btn.primary:not([aria-disabled])').focus({ preventScroll: true });
 }

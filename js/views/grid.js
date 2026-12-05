@@ -11,23 +11,113 @@
 // Interrupteur « Réussite » : chaque case se colore du rouge au vert selon le taux de réalisation
 // sur 30 jours, avec le pourcentage écrit dessus (la couleur n'est jamais la seule indication).
 import * as store from '../store.js';
-import { POS, idOf, dayView, actionRates } from '../model.js';
-import { t, freqLabel } from '../i18n.js';
+import { POS, idOf, dayView, actionRates, ALL_DAYS } from '../model.js';
+import { t, freqLabel, WEEK_ORDER, dayLong } from '../i18n.js';
 import { esc, todayStr, reducedMotion } from '../util.js';
 import { toast } from '../toast.js';
 import { icon } from '../icons.js';
 import { openEditor } from '../editor.js';
 import { piece, rarLabel } from '../art.js';
 import { artOf } from '../cards.js';
-import { guideGoal, guideQ, guideEx } from '../guide.js';
+import { guideGoal, guideQ, guideEx, guideActs, guidePillarNames } from '../guide.js';
+import { composeHTML, mountCompose } from '../compose.js';
 import { setupUnfinished } from '../setup.js';
 
 export const desktopMQ = matchMedia('(min-width: 900px)');
-const ui = { level: 'pillars', zoom: null, mode: 'check' };
+// draft : texte et jours en cours d'écriture dans la zone d'ajout du bloc ouvert.
+const ui = { level: 'pillars', zoom: null, mode: 'check', draft: { b: null, t: '', d: ALL_DAYS.slice() }, focus: false };
 export const resetGrid = () => {
   ui.level = 'pillars';
   ui.zoom = null;
 };
+// Ouvre directement le bloc du pilier p (fin de la création guidée).
+export function openBlock(p) {
+  ui.level = 'block';
+  ui.zoom = POS[p];
+  ui.focus = true;
+}
+
+// Les cases qui se remplissent rebondissent brièvement (même ressort que le logo animé).
+// seen : état rempli/vide de chaque case au dernier rendu ; seule une case qui passe de vide
+// à remplie est animée. Un grand changement d'un coup (import, démo) n'anime rien.
+let seen = null;
+function popChanges(root, d) {
+  const g = d.grid;
+  const st = { g: !!g.goal.trim(), demo: store.isDemo() };
+  g.pillars.forEach((P, p) => {
+    st['p' + p] = !!P.name.trim();
+    P.actions.forEach((x, a) => (st[idOf(p, a)] = !!x.t.trim()));
+  });
+  const prev = seen;
+  seen = st;
+  if (!prev || prev.demo !== st.demo) return;
+  const fresh = Object.keys(st).filter((k) => k !== 'demo' && st[k] && !prev[k]);
+  if (!fresh.length || fresh.length > 3) return;
+  const els = [];
+  fresh.forEach((k) => {
+    if (k === 'g') els.push(...root.querySelectorAll('.cell.goal, .ptile.goal'));
+    else if (k[0] === 'p' && k.length === 2) els.push(...root.querySelectorAll(`.cell.pillar[data-p="${k[1]}"], .ptile[data-p="${k[1]}"]`));
+    else els.push(...root.querySelectorAll(`.cell.action[data-p="${k[1]}"][data-a="${k[3]}"]`));
+  });
+  els.forEach((el) =>
+    reducedMotion()
+      ? el.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' })
+      : el.animate([{ transform: 'scale(.78)' }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.34,1.56,.64,1)' })
+  );
+}
+
+// Zone d'ajout sous le bloc ouvert : nommer le pilier s'il est vide, sinon ajouter ses actions
+// (jusqu'à 8), avec les jours prévus en pastilles L M M J V S D.
+function adder(d, b) {
+  if (store.isDemo()) return '';
+  const p = POS.indexOf(b);
+  const P = d.grid.pillars[p];
+  if (ui.draft.b !== b) ui.draft = { b, t: '', d: ALL_DAYS.slice() };
+  if (!P.name.trim())
+    return `<section class="g-add" aria-labelledby="g-add-t"><h3 id="g-add-t" class="eyebrow">${t('gr.namePillar', p + 1)}</h3>
+      ${composeHTML({ id: 'g-px', max: 80, value: ui.draft.t, label: t('gr.namePillar', p + 1) })}
+      <div class="g-add-row"><span></span><button type="button" class="btn primary" data-k="g-addp">${icon('plus')}${t('su.add')}</button></div></section>`;
+  const n = P.actions.filter((x) => x.t.trim()).length;
+  if (n >= 8) return '';
+  const L = t('days.letters');
+  const pills = WEEK_ORDER.map((x, i) => {
+    const on = ui.draft.d.includes(x);
+    return `<button type="button" class="day-pill${on ? ' on' : ''}" data-k="g-day" data-d="${x}" aria-pressed="${on}" aria-label="${esc(dayLong(x))}">${L[i]}</button>`;
+  }).join('');
+  return `<section class="g-add" aria-labelledby="g-add-t"><h3 id="g-add-t" class="eyebrow">${t('gr.newAct')} <span class="num">${n}/8</span></h3>
+    ${composeHTML({ id: 'g-ax', max: 160, value: ui.draft.t, label: t('gr.newAct') })}
+    <div class="g-add-row"><div class="g-days" role="group" aria-label="${esc(t('ed.days'))}">${pills}</div><button type="button" class="btn primary" data-k="g-adda">${icon('plus')}${t('su.add')}</button></div></section>`;
+}
+function mountAdder(root, d) {
+  const box = root.querySelector('.g-add');
+  if (!box) return;
+  const p = POS.indexOf(ui.zoom);
+  const P = d.grid.pillars[p];
+  const named = !!P.name.trim();
+  const hints = named
+    ? [...guideActs(p, P.name).map((x) => ({ t: x, ex: true })), t('su.test')]
+    : [t('su.key1'), t('su.key2'), guideQ(p), ...guidePillarNames().map((x) => ({ t: x, ex: true }))];
+  const c = mountCompose(box, hints, { onEnter: () => addFromGrid(root), onInput: (v) => (ui.draft.t = v) });
+  if (c && ui.focus) {
+    ui.focus = false;
+    if (!matchMedia('(pointer: coarse)').matches) c.ta.focus({ preventScroll: true });
+  }
+}
+function addFromGrid(root) {
+  const ta = root.querySelector('#g-ax, #g-px');
+  if (!ta) return;
+  const v = ta.value.replace(/\s+/g, ' ').trim();
+  if (!v) return ta.focus();
+  const p = POS.indexOf(ui.zoom);
+  ui.draft.t = '';
+  ui.focus = true;
+  if (ta.id === 'g-px') store.setPillar(p, v.slice(0, 80));
+  else {
+    if (!ui.draft.d.length) ui.draft.d = ALL_DAYS.slice();
+    store.addAction(p, v, ui.draft.d);
+    ui.draft.d = ALL_DAYS.slice();
+  }
+}
 
 // Ordre des blocs quand on passe de l'un à l'autre (les 8 piliers, dans le sens de lecture).
 const ORDER = [0, 1, 2, 3, 5, 6, 7, 8];
@@ -116,7 +206,9 @@ export function renderGrid(root) {
     root.innerHTML = `<div class="grid-view zoomed${heatCls}">
       ${bar(lvlBtn('unzoom', 'left', t('grid.pillars')))}
       <div class="zoom-row"><button class="icon-btn" data-k="step" data-d="-1" aria-label="${t('grid.prevBlock')}">${icon('left')}</button>${modeSwitch()}<button class="icon-btn" data-k="step" data-d="1" aria-label="${t('grid.nextBlock')}">${icon('right')}</button></div>
-      <div class="zoom-grid">${block(d, ui.zoom, cx)}</div></div>`;
+      <div class="zoom-grid">${block(d, ui.zoom, cx)}</div>${adder(d, ui.zoom)}</div>`;
+    mountAdder(root, d);
+    popChanges(root, d);
     return;
   }
   if (ui.level === 'all') {
@@ -124,11 +216,13 @@ export function renderGrid(root) {
       ${bar(lvlBtn('to-pillars', 'pillars', t('grid.pillars')))}
       <div class="zoom-row">${modeSwitch()}</div>
       <div class="all-scroll"><div class="mandala">${Array.from({ length: 9 }, (_, b) => block(d, b, cx)).join('')}</div></div></div>`;
+    popChanges(root, d);
     return;
   }
   root.innerHTML = `<div class="grid-view lvl-pillars${heatCls}">
     ${bar(lvlBtn('to-all', 'grid', t('grid.whole')))}
     <div class="ptiles">${Array.from({ length: 9 }, (_, b) => tile(d, b, cx)).join('')}</div></div>`;
+  popChanges(root, d);
 }
 
 // Animation « FLIP » : l'élément part de la place et de la taille d'un autre rectangle.
@@ -369,6 +463,14 @@ export function bindGrid(root, { rerender }) {
     } else if (k === 'goal-tile') edit(btn);
     else if (k === 'zoom') nav.open(+btn.dataset.b, btn);
     else if (k === 'unzoom') nav.close();
+    else if (k === 'g-adda' || k === 'g-addp') addFromGrid(root);
+    else if (k === 'g-day') {
+      const x = +btn.dataset.d;
+      const on = !ui.draft.d.includes(x);
+      ui.draft.d = on ? [...ui.draft.d, x] : ui.draft.d.filter((y) => y !== x);
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-pressed', on);
+    }
     else if (k === 'to-all') nav.whole();
     else if (k === 'to-pillars') nav.pillars();
     else if (k === 'heat') {

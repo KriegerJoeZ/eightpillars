@@ -4,12 +4,12 @@ import { t, setLang, detectLang } from './i18n.js';
 import { $, $$ } from './util.js';
 import { icon, logo } from './icons.js';
 import { renderToday, bindToday, resetToday } from './views/today.js';
-import { renderGrid, bindGrid, resetGrid } from './views/grid.js';
+import { renderGrid, bindGrid, resetGrid, openBlock } from './views/grid.js';
+import { openEditor } from './editor.js';
 import { renderProgress, bindProgress } from './views/progress.js';
 import { initSettings, openSettings, refreshSettings, readFile } from './settings.js';
 import { initTour, openTour, refreshTour, tourOpen } from './tour.js';
 import { initSetup, openSetup, refreshSetup, gridIsBlank, setupAuto } from './setup.js';
-import { countActions } from './model.js';
 import { buildPaul } from './paul.js';
 import { toast } from './toast.js';
 import { renderCollection, renderCredits } from './views/collection.js';
@@ -164,11 +164,17 @@ initTour({
 });
 
 initSetup({
+  // Fin du parcours : on arrive dans la Grille, sur le premier pilier qui attend ses actions.
   onClose(how) {
     resetGrid();
-    if (how === 'done' && countActions(store.data().grid)) go('today');
-    else render();
+    const g = store.data().grid;
+    if (how === 'done') {
+      const p = g.pillars.findIndex((x) => x.name.trim() && !x.actions.some((a) => a.t.trim()));
+      if (p >= 0) openBlock(p);
+      go('grid');
+    } else render();
   },
+  edit: openEditor,
 });
 
 // Événements des cartes : morceau gagné pour de bon, carte gagnée, carte perdue, nouveau tirage.

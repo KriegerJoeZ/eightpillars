@@ -14,6 +14,7 @@ const P = {
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r=".6"/>',
   note: '<path d="M5 19h3.5L18.5 9a2.1 2.1 0 0 0-3-3L5.5 16v3z"/><path d="M14 7.5l2.5 2.5"/>',
   pillars: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9.4 4v16M14.6 4v16M4 9.4h16M4 14.6h16"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
   trash: '<path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13"/>',
   // « user-round », bibliothèque Lucide (licence ISC).
   user: '<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>',
