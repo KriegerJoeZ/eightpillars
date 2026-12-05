@@ -15,6 +15,8 @@ import { titleHTML, artDate } from './art.js';
 
 const STEPS = 8;
 const LAST = STEPS - 1;
+// Libellés des morceaux : un nombre reste collé à son unité (« 23 h », « 30 min », « 2 litres »).
+const keep = (x) => x.replace(/(\d)\s+(?=\S)/g, '$1\u00a0').replace(/\s+(h|min|km)\b/g, '\u00a0$1');
 const TOUR_ART = 'hokusai-wave'; // mise en cache d'office par le service worker
 const HEALTH = 2; // pilier « Santé et énergie » de Paul
 const HEALTH_BLOCK = 2; // son bloc dans la grille 9 × 9 (en haut à droite)
@@ -267,7 +269,7 @@ function build() {
   const tiles = Array.from({ length: 9 }, (_, c) => {
     const ai = [0, 1, 2, 3, null, 4, 5, 6, 7][c];
     const lb = ai === null ? g.pillars[HEALTH].name : acts[ai].t;
-    return `<i class="tt${c === 4 ? ' ctr' : ''}"><span class="pz" style="${pieceBg(a, c)}"></span><span class="lb">${esc(lb)}</span></i>`;
+    return `<i class="tt${c === 4 ? ' ctr' : ''}"><span class="pz" style="${pieceBg(a, c)}"></span><span class="lb">${esc(keep(lb))}</span></i>`;
   }).join('');
   dlg.innerHTML = `<div class="tour-in${rm ? ' rm' : ''}" tabindex="-1">
     <header class="tour-top"><span class="dots" aria-hidden="true">${Array.from({ length: STEPS }, () => '<i></i>').join('')}</span><button class="link" data-k="skip">${t('tour.skip')}</button></header>

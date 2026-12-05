@@ -16,8 +16,8 @@
   --inv-bg: #f3f2ef;
   --inv-text: #1c1c1e;
   /* Diagramme du jour */
-  --dl-q: #8b8a92;
-  --dl-q-o: 0.42;
+  --dl-q: #5d5d63;
+  --dl-q-o: 0.94;
   --dl-f0: #f6f4f0;
   --dl-f1: #dcd8ee;
   --dl-f2: #d9e8e1;
@@ -47,8 +47,8 @@
 :root[data-theme='light'] {
   --bg: #e8e6e0;
   --bg-grad: radial-gradient(circle at 50% 36%, #f8f7f4 0, #e8e6e0 80vh);
-  --dl-q: #9c9aa2;
-  --dl-q-o: 0.38;
+  --dl-q: #cbcacf;
+  --dl-q-o: 0.92;
   --dl-f0: #ffffff;
   --dl-f1: #e6e2f6;
   --dl-f2: #e0efe7;
@@ -662,23 +662,19 @@ p {
    Le trait épais, de la même matière que le fond, arrondit tous les coins. */
 .sl-bg,
 .sl-fg {
-  stroke-width: 18;
-  stroke-linejoin: round;
+  stroke: none;
   transition: opacity 0.3s;
 }
 .sl-bg {
   fill: var(--dl-q);
-  stroke: var(--dl-q);
   opacity: var(--dl-q-o);
 }
 .sl-fg {
   fill: url(#dl-fill);
-  stroke: url(#dl-fill);
   filter: url(#dl-glow);
 }
 .sl.full .sl-fg {
   fill: url(#dl-full);
-  stroke: url(#dl-full);
 }
 .dl-f0 {
   stop-color: var(--dl-f0);
@@ -694,10 +690,10 @@ p {
   flood-opacity: var(--dl-glow-o);
 }
 .sl.idle .sl-bg {
-  opacity: calc(var(--dl-q-o) * 0.5);
+  opacity: calc(var(--dl-q-o) * 0.7);
 }
 .sl.idle .sl-t {
-  opacity: 0.55;
+  opacity: 0.75;
 }
 .sl-t {
   font-size: 9.5px;
@@ -1790,25 +1786,35 @@ dialog {
   inset: 0;
   will-change: filter;
 }
+/* Nom de l'action sur son morceau : même règle que la vidéo de présentation (.t .lb),
+   à l'échelle des cases ; coupure équilibrée, sans couper un nombre de son unité. */
 .tt .lb {
   position: absolute;
   left: 4px;
   right: 4px;
   bottom: 5px;
-  padding: 3px 4px;
+  padding: 3px 5px;
   border-radius: 6px;
   background: rgba(12, 12, 13, 0.62);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
   color: #f3f2ef;
-  font-size: 10.5px;
+  font-family: var(--font);
+  font-size: clamp(10.5px, 3vw, 12.5px);
   font-weight: 600;
   line-height: 1.15;
   text-align: center;
+  text-shadow: none;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  hyphens: manual;
+  -webkit-font-smoothing: antialiased;
 }
 .tt.ctr .lb {
   top: 50%;
   bottom: auto;
   transform: translateY(-50%);
-  font-size: 11.5px;
+  font-size: clamp(11.5px, 3.3vw, 13.5px);
   font-weight: 700;
 }
 .ta-cap .mt-h {
@@ -3285,7 +3291,7 @@ dialog {
 .day-title,
 .day-foot,
 .grid-bar,
-.tour-in {
+.tour-text {
   text-shadow: 0 0 2px var(--bg), 0 0 7px var(--bg), 0 0 14px var(--bg);
 }
 .day-title .goal-line {

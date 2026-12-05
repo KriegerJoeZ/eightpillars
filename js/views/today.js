@@ -15,33 +15,69 @@ export const resetToday = () => {
 const pname = (g, i) => g.pillars[i].name.trim() || t('grid.pillar', i + 1);
 
 // --- Diagramme du jour ---
-// Un cercle découpé en parts, une par pilier, comme les quartiers d'une orange vue de dessus,
-// avec un creux au centre. Chaque quartier a deux couches : le quartier gris translucide, et
-// un remplissage clair qui part du centre et grandit vers l'extérieur selon actions faites ÷
-// actions prévues ce jour. Les coins sont arrondis par un trait épais de la même matière.
-const R0 = 34; // rayon du creux
+// Un cercle découpé en parts, une par pilier, comme les quartiers d'une orange vue de dessus :
+// les quartiers se rejoignent au centre, séparés par de fins interstices. Chaque quartier a deux
+// couches : le quartier gris, et un remplissage clair qui part du centre et grandit vers
+// l'extérieur selon actions faites ÷ actions prévues ce jour. Tous les coins sont arrondis.
 const R1 = 124; // rayon extérieur
 const GAP = 4.5; // interstice entre les parts (px)
-const RND = 18; // épaisseur du trait d'arrondi : coins de rayon RND / 2
+const RC = 10; // arrondi des coins extérieurs
+const RA = 2.5; // arrondi de la pointe, au centre
 const shown = (g) => g.pillars.map((p, i) => (p.name.trim() || p.actions.some((a) => a.t.trim()) ? i : -1)).filter((i) => i >= 0);
 
-// Part annulaire entre les rayons r0 et r1, de l'angle a0 à a1 (radians, 0 = en haut).
-// La forme est rentrée de RND / 2 : le trait rond la ramène à sa taille, coins compris.
-function sector(a0, a1, r0, r1, inset = RND / 2) {
-  r0 += inset;
-  r1 -= inset;
-  if (r1 <= r0 + 0.5) r1 = r0 + 0.5;
-  const pad = (r) => Math.min(0.49 * (a1 - a0), (GAP / 2 + inset) / r);
-  const pt = (a, r) => `${(Math.sin(a) * r).toFixed(2)} ${(-Math.cos(a) * r).toFixed(2)}`;
-  const o0 = a0 + pad(r1), o1 = a1 - pad(r1);
-  const i0 = a0 + pad(r0), i1 = a1 - pad(r0);
-  const big = (x, y) => (y - x > Math.PI ? 1 : 0);
-  return `M${pt(o0, r1)}A${r1} ${r1} 0 ${big(o0, o1)} 1 ${pt(o1, r1)}L${pt(i1, r0)}A${r0} ${r0} 0 ${big(i0, i1)} 0 ${pt(i0, r0)}Z`;
+// Quartier de rayon R, de l'angle a0 à a1 (radians, 0 = en haut, sens des aiguilles) : deux bords
+// droits parallèles aux rayons (à GAP / 2), un arc extérieur, et des coins arrondis (congés exacts).
+function wedge(a0, a1, R) {
+  const f = (v) => v.toFixed(2);
+  if (a1 - a0 >= 2 * Math.PI - 1e-6) return `M0 ${f(-R)}A${f(R)} ${f(R)} 0 1 1 0 ${f(R)}A${f(R)} ${f(R)} 0 1 1 0 ${f(-R)}Z`;
+  const g = GAP / 2;
+  const al = (a1 - a0) / 2;
+  const sa = Math.sin(al);
+  const bm = a0 + al;
+  const b = [Math.sin(bm), -Math.cos(bm)];
+  const u1 = [Math.sin(a0), -Math.cos(a0)];
+  const u2 = [Math.sin(a1), -Math.cos(a1)];
+  const n1 = [Math.cos(a0), Math.sin(a0)];
+  const n2 = [-Math.cos(a1), -Math.sin(a1)];
+  // Congé de la pointe : centre sur la bissectrice.
+  const ca = (g + RA) / sa;
+  const Ca = [b[0] * ca, b[1] * ca];
+  const Ta1 = [Ca[0] - RA * n1[0], Ca[1] - RA * n1[1]];
+  const Ta2 = [Ca[0] - RA * n2[0], Ca[1] - RA * n2[1]];
+  const ta = Ca[0] * u1[0] + Ca[1] * u1[1]; // position du congé de la pointe le long du bord
+  // Le plus grand arrondi qui tient : le congé reste au-delà de celui de la pointe et avant la
+  // bissectrice. Un remplissage trop court est porté à la plus petite forme possible.
+  let rc = 0;
+  let t = 0;
+  for (R = Math.max(R, ta + g + 4); !rc; R += 1) {
+    for (let r = Math.min(RC, (R - g) / 2 - 0.5); r >= 0.5; r -= 0.5) {
+      const k = (R - r) ** 2 - (g + r) ** 2;
+      if (k <= 0) continue;
+      const tt = Math.sqrt(k);
+      if (tt >= ta && Math.atan2(g + r, tt) <= al) {
+        rc = r;
+        t = tt;
+        break;
+      }
+    }
+    if (rc) break;
+  }
+  const side = (u, n) => {
+    const C = [t * u[0] + (g + rc) * n[0], t * u[1] + (g + rc) * n[1]];
+    const T1 = [t * u[0] + g * n[0], t * u[1] + g * n[1]];
+    const m = R / Math.hypot(C[0], C[1]);
+    return [T1, [C[0] * m, C[1] * m]];
+  };
+  const [A1, A2] = side(u1, n1);
+  const [B1, B2] = side(u2, n2);
+  const P = (q) => `${f(q[0])} ${f(q[1])}`;
+  const big = al * 2 > Math.PI ? 1 : 0;
+  return `M${P(Ta1)}L${P(A1)}A${f(rc)} ${f(rc)} 0 0 1 ${P(A2)}A${f(R)} ${f(R)} 0 ${big} 1 ${P(B2)}A${f(rc)} ${f(rc)} 0 0 1 ${P(B1)}L${P(Ta2)}A${RA} ${RA} 0 0 1 ${P(Ta1)}Z`;
 }
-const fillR = (f) => R0 + (R1 - R0) * f;
-// Forme du remplissage sans le trait d'arrondi (pour découper le nom foncé).
-const clipD = (a0, a1, f) => (f > 0 ? sector(a0, a1, R0, fillR(f), 0) : 'M0 0Z');
-const RL = (R0 + R1) / 2 + 16; // rayon où s'écrit le nom
+const fillR = (f) => R1 * f;
+// Forme du remplissage (sert aussi à découper le nom foncé).
+const clipD = (a0, a1, f) => (f > 0 ? wedge(a0, a1, fillR(f)) : 'M0 0Z');
+const RL = R1 * 0.56; // rayon où s'écrit le nom : vers le centre
 // Nom court : le nom entier s'il est court, sinon son premier mot (coupé au besoin).
 function short(name) {
   if (name.length <= 12) return name;
@@ -75,9 +111,9 @@ function chart(d) {
       const y = (-Math.cos(mid) * RL).toFixed(1);
       // Le nom est écrit deux fois : clair sur le quartier, foncé là où le remplissage le couvre
       // (découpé à la forme du remplissage), pour rester lisible quand la limite le traverse.
-      const fd = s.n && s.k ? sector(a0, a1, R0, fillR(s.f)) : '';
+      const fd = s.n && s.k ? wedge(a0, a1, fillR(s.f)) : '';
       const nm = esc(s.name);
-      return `<g class="${slCls(s)}" data-p="${s.i}"><clipPath id="dl-m${s.i}"><path class="sl-mk" d="${clipD(a0, a1, s.n && s.k ? s.f : 0)}"/></clipPath><path class="sl-bg" d="${sector(a0, a1, R0, R1)}"/><path class="sl-fg" d="${fd}" data-f="${s.f}"/><text class="sl-t" x="${x}" y="${y}">${nm}</text><text class="sl-t on" x="${x}" y="${y}" clip-path="url(#dl-m${s.i})" aria-hidden="true">${nm}</text></g>`;
+      return `<g class="${slCls(s)}" data-p="${s.i}"><clipPath id="dl-m${s.i}"><path class="sl-mk" d="${clipD(a0, a1, s.n && s.k ? s.f : 0)}"/></clipPath><path class="sl-bg" d="${wedge(a0, a1, R1)}"/><path class="sl-fg" d="${fd}" data-f="${s.f}"/><text class="sl-t" x="${x}" y="${y}">${nm}</text><text class="sl-t on" x="${x}" y="${y}" clip-path="url(#dl-m${s.i})" aria-hidden="true">${nm}</text></g>`;
     })
     .join('');
   return `<svg class="dial" viewBox="-130 -130 260 260" role="img" aria-label="${esc(t('today.chart', v.done.length, v.planned.length))}">
@@ -108,7 +144,7 @@ function animateSlices(root, d) {
     const a0 = j * step;
     const mk = gEl.querySelector('.sl-mk');
     const draw = (f) => {
-      const p = f > 0 ? sector(a0, a0 + step, R0, fillR(f)) : '';
+      const p = f > 0 ? wedge(a0, a0 + step, fillR(f)) : '';
       fg.setAttribute('d', p);
       if (mk) mk.setAttribute('d', clipD(a0, a0 + step, f));
     };

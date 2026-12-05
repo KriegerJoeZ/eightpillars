@@ -15,7 +15,7 @@ import { toast } from './toast.js';
 import { renderCollection, renderCredits } from './views/collection.js';
 import { showCardWon, prefetchArt, currentArtIds, artTitle } from './art.js';
 import { artOf } from './cards.js';
-import { initBackdrop, drawBackdrop } from './backdrop.js';
+import { initBackdrop, drawBackdrop, pushBackdrop } from './backdrop.js';
 
 const VIEWS = ['today', 'grid', 'progress', 'collection', 'credits'];
 const RENDER = { today: renderToday, grid: renderGrid, progress: renderProgress, collection: renderCollection, credits: renderCredits };
@@ -65,6 +65,12 @@ function render() {
 function go(v, { push = true } = {}) {
   if (!VIEWS.includes(v)) v = 'today';
   const changed = v !== view;
+  // Changer de vue fait couler le fond dans le sens du passage (vers la droite ou la gauche).
+  if (changed) {
+    const ord = ['today', 'grid', 'progress', 'collection', 'credits'];
+    const d = Math.sign(ord.indexOf(TAB_OF[v] || v) - ord.indexOf(TAB_OF[view] || view)) || 1;
+    pushBackdrop(-d * 520, 0);
+  }
   view = v;
   if (push && location.hash !== '#' + v) history.pushState(null, '', '#' + v);
   render();
