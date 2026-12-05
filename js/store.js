@@ -108,6 +108,12 @@ export function setGoal(v) {
   data().grid.goal = v;
   changed();
 }
+// Champs de l'objectif posés par la création guidée : date, sign, why.
+export function setGoalMeta(k, v) {
+  if (!['date', 'sign', 'why'].includes(k)) return;
+  data().grid[k] = v;
+  changed();
+}
 export function setPillar(p, v) {
   data().grid.pillars[p].name = v;
   changed();

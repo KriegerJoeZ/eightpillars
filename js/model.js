@@ -16,7 +16,14 @@ export const pillarOf = (id) => +id[1];
 export const actionOf = (id) => +id[3];
 
 export function normGrid(g) {
-  const o = { goal: str(g && g.goal, 200), pillars: [] };
+  // date : échéance de l'objectif ; sign : signe visible de réussite ; why : ce que ça changera.
+  const o = {
+    goal: str(g && g.goal, 200),
+    date: g && okDate(g.date) ? g.date : '',
+    sign: str(g && g.sign, 200),
+    why: str(g && g.why, 300),
+    pillars: [],
+  };
   for (let i = 0; i < 8; i++) {
     const p = (g && Array.isArray(g.pillars) && g.pillars[i]) || {};
     const actions = [];

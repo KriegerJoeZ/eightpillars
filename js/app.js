@@ -7,7 +7,9 @@ import { renderToday, bindToday, resetToday } from './views/today.js';
 import { renderGrid, bindGrid, resetGrid } from './views/grid.js';
 import { renderProgress, bindProgress } from './views/progress.js';
 import { initSettings, openSettings, refreshSettings, readFile } from './settings.js';
-import { initTour, openTour, refreshTour } from './tour.js';
+import { initTour, openTour, refreshTour, tourOpen } from './tour.js';
+import { initSetup, openSetup, refreshSetup, gridIsBlank, setupAuto } from './setup.js';
+import { countActions } from './model.js';
 import { buildPaul } from './paul.js';
 import { toast } from './toast.js';
 import { renderCollection, renderCredits } from './views/collection.js';
@@ -65,12 +67,19 @@ function go(v, { push = true } = {}) {
   view = v;
   if (push && location.hash !== '#' + v) history.pushState(null, '', '#' + v);
   render();
+  maybeSetup();
   if (changed) {
     window.scrollTo({ top: 0 });
     main.classList.remove('swap');
     void main.offsetWidth;
     main.classList.add('swap');
   }
+}
+
+// Grille vide ouverte : la création guidée démarre d'elle-même (une fois par visite).
+function maybeSetup() {
+  if (view !== 'grid' || store.isDemo() || !store.prefs.tourDone || tourOpen() || !setupAuto()) return;
+  if (gridIsBlank(store.data().grid)) openSetup();
 }
 
 function leaveDemoToMine() {
@@ -100,6 +109,9 @@ $('.tabbar').addEventListener('click', (e) => {
   go(b.dataset.v);
 });
 $('#menu-btn').addEventListener('click', openSettings);
+main.addEventListener('click', (e) => {
+  if (e.target.closest('[data-k="setup"]')) openSetup();
+});
 $('#demo-banner').addEventListener('click', (e) => {
   if (e.target.closest('[data-k="demo-exit"]')) leaveDemoToMine();
 });
@@ -121,6 +133,7 @@ initSettings({
     render();
     refreshSettings();
     refreshTour();
+    refreshSetup();
   },
   setTheme(th) {
     applyTheme(th);
@@ -147,6 +160,14 @@ initTour({
       resetGrid();
       go('today');
     } else if (how === 'start') leaveDemoToMine();
+  },
+});
+
+initSetup({
+  onClose(how) {
+    resetGrid();
+    if (how === 'done' && countActions(store.data().grid)) go('today');
+    else render();
   },
 });
 
@@ -183,6 +204,7 @@ history.replaceState(null, '', '#' + view);
 render();
 document.documentElement.classList.add('ready');
 if (!store.prefs.tourDone) openTour();
+else maybeSetup();
 // Ce qui s'est passé depuis la dernière visite (semaines closes, carte perdue…), puis cache des images tirées.
 {
   const ev = store.takeEvents().filter((e) => e.k !== 'piece');

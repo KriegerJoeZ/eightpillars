@@ -20,6 +20,7 @@ import { openEditor } from '../editor.js';
 import { piece, rarLabel } from '../art.js';
 import { artOf } from '../cards.js';
 import { guideGoal, guideQ, guideEx } from '../guide.js';
+import { setupUnfinished } from '../setup.js';
 
 export const desktopMQ = matchMedia('(min-width: 900px)');
 const ui = { level: 'pillars', zoom: null, mode: 'check' };
@@ -93,7 +94,10 @@ function tile(d, b, cx) {
 // Barre du haut : changer de niveau à gauche, interrupteur « Réussite » à droite.
 function bar(left) {
   const on = !!store.prefs.heat;
-  return `<div class="grid-bar">${left}<span class="heat-sw"><span aria-hidden="true">${t('grid.heat')}</span><button class="switch sm" role="switch" aria-checked="${on}" aria-label="${esc(t('grid.heatLabel'))}" data-k="heat"><i></i></button></span></div>`;
+  // Tant qu'un pilier n'a aucune action, la création guidée reste à portée de main.
+  const g = store.data().grid;
+  const su = !store.isDemo() && setupUnfinished(g) ? `<button class="pill-btn su-btn" data-k="setup">${icon('note')}<span>${t('su.open')}</span></button>` : '';
+  return `<div class="grid-bar"><span class="gb-l">${left}${su}</span><span class="heat-sw"><span aria-hidden="true">${t('grid.heat')}</span><button class="switch sm" role="switch" aria-checked="${on}" aria-label="${esc(t('grid.heatLabel'))}" data-k="heat"><i></i></button></span></div>`;
 }
 const lvlBtn = (k, ic, label) => `<button class="pill-btn lvl-btn" data-k="${k}">${icon(ic)}<span>${label}</span></button>`;
 
