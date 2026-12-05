@@ -1,10 +1,17 @@
-// Onglet « Grille ». Téléphone : 9 blocs, toucher un bloc zoome sur ses 3×3 cases.
-// Ordinateur : la grille 9×9 entière.
+// Onglet « Grille », à trois niveaux de zoom :
+// - « piliers » (par défaut) : l'objectif et les 8 piliers, nom centré, reflet métallique sous le pointeur ;
+// - « bloc » : un pilier ouvert, ses 8 actions autour (on y coche ou on modifie) ;
+// - « grille entière » : les 81 cases, dont les 64 actions.
+// Passer d'un niveau à l'autre donne l'impression de zoomer : la case du pilier grandit jusqu'à
+// devenir son bloc, les piliers deviennent le bloc central de la grille entière. Bouton, pincement
+// ou Ctrl + molette pour dézoomer et rezoomer.
 // Deux modes : « Cocher » (par défaut), toucher une action prévue aujourd'hui la valide comme
 // dans Aujourd'hui ; « Modifier », toucher une case ouvre l'éditeur. Un appui long ouvre
 // l'éditeur dans les deux modes.
+// Interrupteur « Réussite » : chaque case se colore du rouge au vert selon le taux de réalisation
+// sur 30 jours, avec le pourcentage écrit dessus (la couleur n'est jamais la seule indication).
 import * as store from '../store.js';
-import { POS, idOf, dayView } from '../model.js';
+import { POS, idOf, dayView, actionRates } from '../model.js';
 import { t, freqLabel } from '../i18n.js';
 import { esc, todayStr, reducedMotion } from '../util.js';
 import { toast } from '../toast.js';
@@ -15,21 +22,30 @@ import { artOf } from '../cards.js';
 import { guideGoal, guideQ, guideEx } from '../guide.js';
 
 export const desktopMQ = matchMedia('(min-width: 900px)');
-const ui = { zoom: null, mode: 'check' };
+const ui = { level: 'pillars', zoom: null, mode: 'check' };
 export const resetGrid = () => {
+  ui.level = 'pillars';
   ui.zoom = null;
 };
 
-const pname = (g, i) => g.pillars[i].name.trim() || t('grid.pillar', i + 1);
-// Ordre de lecture des blocs quand on passe de l'un à l'autre : centre puis piliers 1 à 8.
-const ORDER = [4, 0, 1, 2, 3, 5, 6, 7, 8];
+// Ordre des blocs quand on passe de l'un à l'autre (les 8 piliers, dans le sens de lecture).
+const ORDER = [0, 1, 2, 3, 5, 6, 7, 8];
+const EASE = 'cubic-bezier(.2,.8,.2,1)';
+
+// Couleur de réussite d'une case : teinte du rouge (0 %) au vert (100 %) + pourcentage écrit.
+function heat(r) {
+  if (r === null || r === undefined) return '';
+  const pct = Math.round(r * 100);
+  return `<span class="ht" style="--h:${Math.round(r * 120)}" aria-hidden="true"></span><span class="hr num" title="${esc(t('grid.rateT', pct))}">${pct}<small>%</small></span>`;
+}
 
 // Une case de la grille (bloc b, case c).
 function cell(d, b, c, cx) {
   const g = d.grid;
+  const R = cx.rates;
   if (b === 4 && c === 4) {
     const tx = g.goal.trim();
-    return `<button class="cell goal${tx ? '' : ' empty'}" data-k="goal"><span class="tx">${tx ? esc(tx) : esc(guideGoal())}</span></button>`;
+    return `<button class="cell goal${tx ? '' : ' empty'}" data-k="goal">${R ? heat(R.all) : ''}<span class="tx">${tx ? esc(tx) : esc(guideGoal())}</span></button>`;
   }
   if (b === 4 || c === 4) {
     const p = POS.indexOf(b === 4 ? c : b);
@@ -38,14 +54,14 @@ function cell(d, b, c, cx) {
     const q = b !== 4 && d.cards.pillars[p];
     const art = q && artOf(q.img);
     const badge = art ? `<span class="pc-n num" title="${esc(rarLabel(art.rarity))}">${q.won.filter(Boolean).length}/8</span>` : '';
-    return `<button class="cell pillar${tx ? '' : ' empty'}${art ? ' framed rar-' + art.rarity : ''}" data-k="pillar" data-p="${p}"><span class="tx">${tx ? esc(tx) : esc(guideQ(p))}</span>${badge}</button>`;
+    return `<button class="cell pillar${tx ? '' : ' empty'}${art ? ' framed rar-' + art.rarity : ''}" data-k="pillar" data-p="${p}">${R ? heat(R.p(p)) : ''}<span class="tx">${tx ? esc(tx) : esc(guideQ(p))}</span>${badge}</button>`;
   }
   const p = POS.indexOf(b);
   const a = POS.indexOf(c);
   const x = g.pillars[p].actions[a];
   const tx = x.t.trim();
   if (!tx)
-    return `<button class="cell action empty" data-k="action" data-p="${p}" data-a="${a}" aria-label="${esc(t('grid.addTo', pname(g, p)))}"><span class="tx ex">${esc(guideEx(p, a))}</span></button>`;
+    return `<button class="cell action empty" data-k="action" data-p="${p}" data-a="${a}" aria-label="${esc(t('grid.addTo', g.pillars[p].name.trim() || t('grid.pillar', p + 1)))}"><span class="tx ex">${esc(guideEx(p, a))}</span></button>`;
   const id = idOf(p, a);
   const done = cx.done.has(id);
   const pz = piece(d, p, a);
@@ -54,69 +70,61 @@ function cell(d, b, c, cx) {
   const cls = cx.check ? (planned ? ' can' : ' off') : '';
   const pressed = cx.check && planned ? ` aria-pressed="${done}"` : '';
   const ck = done ? `<span class="ck" aria-hidden="true">${icon('check')}</span><span class="vh">${t('grid.doneToday')}</span>` : '';
-  return `<button class="cell action${done ? ' done' : ''}${pz ? ' has-pz' : ''}${cls}" data-k="action" data-p="${p}" data-a="${a}"${pressed}>${pz}<span class="tx">${esc(tx)}</span><span class="fq">${esc(freqLabel(x.d))}</span>${ck}</button>`;
+  return `<button class="cell action${done ? ' done' : ''}${pz ? ' has-pz' : ''}${cls}" data-k="action" data-p="${p}" data-a="${a}"${pressed}>${pz}${R ? heat(R.a(id)) : ''}<span class="tx">${esc(tx)}</span><span class="fq">${esc(freqLabel(x.d))}</span>${ck}</button>`;
 }
 
 function block(d, b, cx) {
   return `<div class="blk${b === 4 ? ' center' : ''}${cx.check ? ' checking' : ''}">${Array.from({ length: 9 }, (_, c) => cell(d, b, c, cx)).join('')}</div>`;
 }
 
-// Carte de bloc pour la vue d'ensemble (téléphone).
-function blockCard(d, b) {
+// Vue des piliers : l'objectif au centre, chaque pilier avec son nom, rien d'autre.
+function tile(d, b, cx) {
   const g = d.grid;
+  const R = cx.rates;
   if (b === 4) {
     const tx = g.goal.trim();
-    return `<button class="bcard center" data-k="zoom" data-b="4" aria-label="${esc(t('grid.center'))}">
-      <span class="bc-goal${tx ? '' : ' empty'}">${tx ? esc(tx) : t('grid.goal')}</span></button>`;
+    return `<button class="ptile goal${tx ? '' : ' empty'}" data-k="goal-tile" data-b="4">${R ? heat(R.all) : ''}<span class="tx">${esc(tx || guideGoal())}</span></button>`;
   }
   const p = POS.indexOf(b);
-  const pil = g.pillars[p];
-  const n = pil.actions.filter((a) => a.t.trim()).length;
-  const q = d.cards.pillars[p];
-  const art = artOf(q.img);
-  // Morceaux gagnés : nets dans la miniature ; les autres restent des cases grises.
-  const mini = POS.map((c, i) => {
-    const area = `grid-area:${Math.floor(c / 3) + 1}/${(c % 3) + 1}`;
-    if (art && q.won[i]) return `<i class="f won" style="${area}">${piece(d, p, i, 'pz')}</i>`;
-    return `<i class="${pil.actions[i].t.trim() ? 'f' : ''}" style="${area}"></i>`;
-  }).join('');
-  return `<button class="bcard${art ? ' framed rar-' + art.rarity : ''}" data-k="zoom" data-b="${b}">
-    <span class="mini" aria-hidden="true">${mini}<b style="grid-area:2/2"></b></span>
-    <span class="bc-name${pil.name.trim() ? '' : ' empty'}">${esc(pname(g, p))}</span>
-    <span class="bc-n num">${t('grid.filled', n)}</span></button>`;
+  const tx = g.pillars[p].name.trim();
+  return `<button class="ptile metal${tx ? '' : ' empty'}" data-k="zoom" data-b="${b}" data-p="${p}">${R ? heat(R.p(p)) : ''}<span class="tx">${esc(tx || guideQ(p))}</span></button>`;
 }
 
-export function renderGrid(root) {
-  const d = store.data();
-  const g = d.grid;
-  const v = dayView(d, todayStr());
-  const cx = { done: new Set(v.done), planned: new Set(v.planned), check: ui.mode === 'check' };
-  const hint = '';
-  if (desktopMQ.matches) {
-    root.innerHTML = `<div class="grid-view desk">${modeSwitch()}${hint}
-      <div class="mandala">${Array.from({ length: 9 }, (_, b) => block(d, b, cx)).join('')}</div></div>`;
-    return;
-  }
-  if (ui.zoom === null) {
-    root.innerHTML = `<div class="grid-view">${modeSwitch()}
-      <div class="board">${Array.from({ length: 9 }, (_, b) => blockCard(d, b)).join('')}</div></div>`;
-    return;
-  }
-  const b = ui.zoom;
-  root.innerHTML = `<div class="grid-view zoomed">
-    <div class="zoom-h">
-      <button class="pill-btn" data-k="unzoom">${icon('left')}<span>${t('grid.all')}</span></button>
-      <span class="zoom-nav"><button class="icon-btn" data-k="step" data-d="-1" aria-label="${t('grid.prevBlock')}">${icon('left')}</button><button class="icon-btn" data-k="step" data-d="1" aria-label="${t('grid.nextBlock')}">${icon('right')}</button></span>
-    </div>
-    ${modeSwitch()}
-    <div class="zoom-grid">${block(d, b, cx)}</div>
-    ${hint}</div>`;
+// Barre du haut : changer de niveau à gauche, interrupteur « Réussite » à droite.
+function bar(left) {
+  const on = !!store.prefs.heat;
+  return `<div class="grid-bar">${left}<span class="heat-sw"><span aria-hidden="true">${t('grid.heat')}</span><button class="switch sm" role="switch" aria-checked="${on}" aria-label="${esc(t('grid.heatLabel'))}" data-k="heat"><i></i></button></span></div>`;
 }
+const lvlBtn = (k, ic, label) => `<button class="pill-btn lvl-btn" data-k="${k}">${icon(ic)}<span>${label}</span></button>`;
 
 // Sélecteur discret « Cocher / Modifier ».
 function modeSwitch() {
   const b = (m, k) => `<button class="${ui.mode === m ? 'on' : ''}" data-k="mode" data-m="${m}" aria-pressed="${ui.mode === m}">${t(k)}</button>`;
   return `<div class="seg grid-mode" role="group" aria-label="${esc(t('grid.modeLabel'))}">${b('check', 'grid.modeCheck')}${b('edit', 'grid.modeEdit')}</div>`;
+}
+
+export function renderGrid(root) {
+  const d = store.data();
+  const v = dayView(d, todayStr());
+  const cx = { done: new Set(v.done), planned: new Set(v.planned), check: ui.mode === 'check', rates: store.prefs.heat ? actionRates(d) : null };
+  const heatCls = cx.rates ? ' heat-on' : '';
+  if (ui.level === 'block' && ui.zoom !== null) {
+    root.innerHTML = `<div class="grid-view zoomed${heatCls}">
+      ${bar(lvlBtn('unzoom', 'left', t('grid.pillars')))}
+      <div class="zoom-row"><button class="icon-btn" data-k="step" data-d="-1" aria-label="${t('grid.prevBlock')}">${icon('left')}</button>${modeSwitch()}<button class="icon-btn" data-k="step" data-d="1" aria-label="${t('grid.nextBlock')}">${icon('right')}</button></div>
+      <div class="zoom-grid">${block(d, ui.zoom, cx)}</div></div>`;
+    return;
+  }
+  if (ui.level === 'all') {
+    root.innerHTML = `<div class="grid-view lvl-all${heatCls}">
+      ${bar(lvlBtn('to-pillars', 'pillars', t('grid.pillars')))}
+      <div class="zoom-row">${modeSwitch()}</div>
+      <div class="all-scroll"><div class="mandala">${Array.from({ length: 9 }, (_, b) => block(d, b, cx)).join('')}</div></div></div>`;
+    return;
+  }
+  root.innerHTML = `<div class="grid-view lvl-pillars${heatCls}">
+    ${bar(lvlBtn('to-all', 'grid', t('grid.whole')))}
+    <div class="ptiles">${Array.from({ length: 9 }, (_, b) => tile(d, b, cx)).join('')}</div></div>`;
 }
 
 // Animation « FLIP » : l'élément part de la place et de la taille d'un autre rectangle.
@@ -126,10 +134,10 @@ function flip(el, from, duration = 420) {
   if (!to.width) return;
   el.animate(
     [
-      { transformOrigin: 'top left', transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`, borderRadius: '28px' },
+      { transformOrigin: 'top left', transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})` },
       { transformOrigin: 'top left', transform: 'none' },
     ],
-    { duration, easing: 'cubic-bezier(.2,.8,.2,1)' }
+    { duration, easing: EASE }
   );
 }
 function fadeIn(els, delay = 120) {
@@ -147,8 +155,8 @@ function fadeIn(els, delay = 120) {
 // Ouvre l'éditeur de la case touchée.
 function edit(btn) {
   const k = btn.dataset.k;
-  if (k === 'goal') openEditor({ kind: 'goal' });
-  else if (k === 'pillar') openEditor({ kind: 'pillar', p: +btn.dataset.p });
+  if (k === 'goal' || k === 'goal-tile') openEditor({ kind: 'goal' });
+  else if (k === 'pillar' || k === 'zoom') openEditor({ kind: 'pillar', p: +btn.dataset.p });
   else if (k === 'action') openEditor({ kind: 'action', p: +btn.dataset.p, a: +btn.dataset.a });
 }
 
@@ -184,22 +192,95 @@ function tap(root, btn, e) {
     pz.getBoundingClientRect();
     pz.setAttribute('style', now);
   }
-  nb.animate([{ transform: 'scale(.94)' }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  nb.animate([{ transform: 'scale(.94)' }, { transform: 'none' }], { duration: 280, easing: EASE });
   const ck = nb.querySelector('.ck');
   if (ck) ck.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.15)', offset: 0.7 }, { transform: 'none' }], { duration: 300, easing: 'ease-out' });
 }
 
 export function bindGrid(root, { rerender }) {
-  // Appui long sur une case : l'éditeur s'ouvre, quel que soit le mode.
+  // --- Changements de niveau, avec l'impression de zoomer ---
+  const nav = {
+    // Piliers → bloc : la case du pilier grandit jusqu'à devenir le bloc.
+    open(b, fromEl) {
+      const from = fromEl && fromEl.getBoundingClientRect();
+      ui.level = 'block';
+      ui.zoom = b;
+      rerender();
+      flip(root.querySelector('.zoom-grid'), from);
+      fadeIn([...root.querySelectorAll('.zoom-grid .cell')]);
+    },
+    // Bloc → piliers : le bloc rétrécit jusqu'à redevenir la case de son pilier.
+    close() {
+      const z = root.querySelector('.zoom-grid');
+      const from = z && z.getBoundingClientRect();
+      const b = ui.zoom;
+      ui.level = 'pillars';
+      ui.zoom = null;
+      rerender();
+      const tileEl = root.querySelector(`.ptile[data-b="${b}"]`);
+      flip(tileEl, from, 380);
+      fadeIn([...root.querySelectorAll('.ptile')].filter((x) => x !== tileEl), 60);
+      if (tileEl) tileEl.focus({ preventScroll: true });
+    },
+    // Piliers → grille entière : les piliers deviennent le bloc central, le reste apparaît autour.
+    whole() {
+      const board = root.querySelector('.ptiles');
+      const from = board && board.getBoundingClientRect();
+      ui.level = 'all';
+      ui.zoom = null;
+      rerender();
+      const m = root.querySelector('.mandala');
+      const c = m && m.querySelector('.blk.center');
+      if (!m || !c || !from || reducedMotion()) return;
+      const mr = m.getBoundingClientRect();
+      const cr = c.getBoundingClientRect();
+      const s = from.width / cr.width;
+      const tx = from.left - mr.left - (cr.left - mr.left) * s;
+      const ty = from.top - mr.top - (cr.top - mr.top) * s;
+      m.animate([{ transformOrigin: 'top left', transform: `translate(${tx}px, ${ty}px) scale(${s})` }, { transformOrigin: 'top left', transform: 'none' }], { duration: 480, easing: EASE });
+      fadeIn([...m.querySelectorAll('.blk:not(.center)')], 80);
+    },
+    // Grille entière → piliers : on rezoome sur le bloc central.
+    pillars() {
+      const c = root.querySelector('.mandala .blk.center');
+      const from = c && c.getBoundingClientRect();
+      ui.level = 'pillars';
+      rerender();
+      flip(root.querySelector('.ptiles'), from, 420);
+    },
+    out() {
+      if (ui.level === 'block') nav.close();
+      else if (ui.level === 'pillars') nav.whole();
+    },
+    in() {
+      if (ui.level === 'all') nav.pillars();
+    },
+  };
+
+  // --- Appui long (éditeur), reflet métallique, pincement ---
   let hold = null;
   let held = false;
+  let start = null; // point de départ du toucher, pour distinguer un glissé d'un toucher
+  const pts = new Map();
+  let pinch0 = 0;
   const cancel = () => {
     if (hold) clearTimeout(hold.t);
     hold = null;
   };
+  const dist = () => {
+    const [a, b] = [...pts.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
   root.addEventListener('pointerdown', (e) => {
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 2) {
+      cancel();
+      pinch0 = dist();
+      return;
+    }
     held = false;
-    const c = e.target.closest('.cell');
+    start = { x: e.clientX, y: e.clientY };
+    const c = e.target.closest('.cell, .ptile');
     if (!c || !root.contains(c) || e.button > 0) return;
     cancel();
     hold = {
@@ -214,12 +295,59 @@ export function bindGrid(root, { rerender }) {
     };
   });
   root.addEventListener('pointermove', (e) => {
+    if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 2 && pinch0) {
+      const r = dist() / pinch0;
+      if (r < 0.7 || r > 1.4) {
+        pinch0 = 0;
+        r < 1 ? nav.out() : nav.in();
+      }
+      return;
+    }
     if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 10) cancel();
+    // Reflet métallique : un dégradé brossé suit le doigt ou la souris sur la case du pilier.
+    const tl = e.target.closest && e.target.closest('.ptile.metal');
+    if (tl) {
+      const b = tl.getBoundingClientRect();
+      const x = (e.clientX - b.left) / b.width;
+      const y = (e.clientY - b.top) / b.height;
+      tl.style.setProperty('--mx', `${(x * 100).toFixed(1)}%`);
+      tl.style.setProperty('--my', `${(y * 100).toFixed(1)}%`);
+      tl.style.setProperty('--ma', `${(100 + x * 50 - y * 20).toFixed(1)}deg`);
+      tl.classList.add('shine');
+    }
   });
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach((n) => root.addEventListener(n, cancel));
+  const up = (e) => {
+    pts.delete(e.pointerId);
+    if (pts.size < 2) pinch0 = 0;
+    cancel();
+    if (e.pointerType !== 'mouse') root.querySelectorAll('.ptile.shine').forEach((x) => x.classList.remove('shine'));
+  };
+  // Écouté sur toute la page : la vue peut se redessiner pendant le geste (le doigt levé ne
+  // tomberait alors plus dans la grille).
+  ['pointerup', 'pointercancel'].forEach((n) => document.addEventListener(n, up));
+  root.addEventListener('pointerout', (e) => {
+    const tl = e.target.closest && e.target.closest('.ptile.shine');
+    if (tl && !tl.contains(e.relatedTarget)) tl.classList.remove('shine');
+    if (!root.contains(e.relatedTarget)) cancel();
+  });
   root.addEventListener('contextmenu', (e) => {
-    if (e.target.closest('.cell')) e.preventDefault();
+    if (e.target.closest('.cell, .ptile')) e.preventDefault();
   });
+  // Ctrl + molette (ou pincement du pavé tactile) : dézoomer / rezoomer.
+  let wheelAt = 0;
+  root.addEventListener(
+    'wheel',
+    (e) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      const now = Date.now();
+      if (now - wheelAt < 500 || Math.abs(e.deltaY) < 2) return;
+      wheelAt = now;
+      e.deltaY > 0 ? nav.out() : nav.in();
+    },
+    { passive: false }
+  );
 
   root.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-k]');
@@ -229,40 +357,37 @@ export function bindGrid(root, { rerender }) {
       return;
     }
     const k = btn.dataset.k;
+    // Un glissé sur une case de pilier (pour le reflet) n'ouvre pas le pilier.
+    if (btn.classList.contains('ptile') && start && e.detail > 0 && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 12) return;
     if (k === 'goal' || k === 'pillar' || k === 'action') {
       if (ui.mode === 'check') tap(root, btn, e);
       else edit(btn);
+    } else if (k === 'goal-tile') edit(btn);
+    else if (k === 'zoom') nav.open(+btn.dataset.b, btn);
+    else if (k === 'unzoom') nav.close();
+    else if (k === 'to-all') nav.whole();
+    else if (k === 'to-pillars') nav.pillars();
+    else if (k === 'heat') {
+      store.prefs.heat = !store.prefs.heat;
+      store.savePrefs();
+      rerender();
+      const nb = root.querySelector('[data-k="heat"]');
+      if (nb) nb.focus({ preventScroll: true });
     } else if (k === 'mode') {
       ui.mode = btn.dataset.m;
       rerender();
       const nb = root.querySelector(`[data-k="mode"][data-m="${ui.mode}"]`);
       if (nb) nb.focus({ preventScroll: true });
-    } else if (k === 'zoom') {
-      const from = btn.getBoundingClientRect();
-      ui.zoom = +btn.dataset.b;
-      rerender();
-      flip(root.querySelector('.zoom-grid'), from);
-      fadeIn([...root.querySelectorAll('.zoom-grid .cell')]);
-    } else if (k === 'unzoom') {
-      const z = root.querySelector('.zoom-grid');
-      const from = z && z.getBoundingClientRect();
-      const b = ui.zoom;
-      ui.zoom = null;
-      rerender();
-      const card = root.querySelector(`.bcard[data-b="${b}"]`);
-      flip(card, from, 380);
-      fadeIn([...root.querySelectorAll('.bcard')].filter((x) => x !== card), 60);
-      if (card) card.focus({ preventScroll: true });
     } else if (k === 'step') {
       const dir = +btn.dataset.d;
       const i = ORDER.indexOf(ui.zoom);
-      ui.zoom = ORDER[(i + dir + 9) % 9];
+      ui.zoom = ORDER[(i + dir + ORDER.length) % ORDER.length];
       rerender();
       const z = root.querySelector('.zoom-grid');
       if (z && !reducedMotion())
         z.animate([{ opacity: 0, transform: `translateX(${dir * 28}px)` }, { opacity: 1, transform: 'none' }], {
           duration: 280,
-          easing: 'cubic-bezier(.2,.8,.2,1)',
+          easing: EASE,
         });
       const nb = root.querySelector(`[data-k="step"][data-d="${dir}"]`);
       if (nb) nb.focus({ preventScroll: true });

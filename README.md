@@ -10,7 +10,10 @@ Un objectif, huit piliers, soixante-quatre actions quotidiennes. Une application
 - Chaque action a ses jours prévus. Un jour prévu : faite, +1 ; manquée, −1.
 - Une journée entre dans la courbe dès qu'on coche une action, qu'on écrit au journal ou qu'on la valide.
 - Onglets : **Aujourd'hui** (score du jour, actions à cocher, journal), **Grille**, **Progrès** (score total, réalisation, série, courbe, piliers).
-- La Grille a deux modes. **Cocher** (par défaut) : toucher une action prévue aujourd'hui la valide, comme dans Aujourd'hui, et son morceau se dévoile sur place ; une action non prévue est atténuée et affiche son texte et ses jours. **Modifier** : toucher une case ouvre l'éditeur. Un appui long ouvre l'éditeur dans les deux modes. Sur téléphone, on coche dans un bloc ouvert ; sur ordinateur, directement dans la grille 9 × 9.
+- La Grille a trois niveaux de zoom : les **piliers** (l'objectif et les 8 piliers, avec un reflet métallique sous le doigt ou la souris), un **bloc** ouvert (un pilier et ses 8 actions) et la **grille entière** (les 64 actions). On passe de l'un à l'autre en touchant un pilier, avec les boutons du haut, par un pincement ou avec Ctrl + molette ; chaque passage donne l'impression de zoomer.
+- Dans un bloc ou la grille entière, deux modes. **Cocher** (par défaut) : toucher une action prévue aujourd'hui la valide, comme dans Aujourd'hui. **Modifier** : toucher une case ouvre l'éditeur. Un appui long ouvre l'éditeur dans les deux modes.
+- L'interrupteur **Réussite** colore chaque case du rouge au vert selon son taux de réalisation sur 30 jours, avec le pourcentage écrit dessus.
+- Une grille vide affiche des consignes en gris (objectif de l'année, une question par pilier, un exemple par action, dans `js/guide.js`) ; elles ne sont jamais enregistrées.
 - Présentation au premier lancement avec Paul, étudiant qui veut finir major de sa promo ; relançable depuis l'aide.
 - Anglais, français, espagnol ; thème sombre par défaut, clair en option.
 - Export et import d'une sauvegarde JSON : grille, journées, cartes, morceaux et clics (accepte aussi l'ancien format `{grid, days}` ; les cartes démarrent alors à zéro).

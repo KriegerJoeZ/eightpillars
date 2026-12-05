@@ -99,6 +99,30 @@ export function series(data) {
     });
 }
 
+// Taux de réalisation (0…1) de chaque action, de chaque pilier et de toute la grille sur les
+// `n` derniers jours comptés ; null quand il n'y a pas encore de données.
+export function actionRates(data, today = todayStr(), n = 30) {
+  const from = shiftDay(today, -(n - 1));
+  const per = {};
+  const pil = Array.from({ length: 8 }, () => [0, 0]);
+  const all = [0, 0];
+  for (const dt in data.days) {
+    if (dt < from || dt > today) continue;
+    const v = dayView(data, dt);
+    const dn = new Set(v.done);
+    for (const id of v.planned) {
+      const k = dn.has(id) ? 1 : 0;
+      const x = per[id] || (per[id] = [0, 0]);
+      for (const c of [x, pil[pillarOf(id)], all]) {
+        c[0] += k;
+        c[1]++;
+      }
+    }
+  }
+  const r = (c) => (c && c[1] ? c[0] / c[1] : null);
+  return { a: (id) => r(per[id]), p: (i) => r(pil[i]), all: r(all), days: n };
+}
+
 // Jours d'affilée comptés, jusqu'à aujourd'hui (ou hier si aujourd'hui n'est pas encore compté).
 export function currentStreak(data) {
   let n = 0;
