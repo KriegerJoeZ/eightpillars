@@ -15,6 +15,7 @@ import { toast } from './toast.js';
 import { renderCollection, renderCredits } from './views/collection.js';
 import { showCardWon, prefetchArt, currentArtIds, artTitle } from './art.js';
 import { artOf } from './cards.js';
+import { initBackdrop, drawBackdrop } from './backdrop.js';
 
 const VIEWS = ['today', 'grid', 'progress', 'collection', 'credits'];
 const RENDER = { today: renderToday, grid: renderGrid, progress: renderProgress, collection: renderCollection, credits: renderCredits };
@@ -24,7 +25,7 @@ let view = 'today';
 let installEv = null; // invitation à installer (beforeinstallprompt), gardée pour le bouton
 const main = $('#view');
 
-const THEME_COLORS = { dark: '#252527', light: '#efeee9' };
+const THEME_COLORS = { dark: '#323236', light: '#e8e6e0' };
 function applyTheme(th) {
   store.prefs.theme = th === 'light' ? 'light' : 'dark';
   document.documentElement.dataset.theme = store.prefs.theme;
@@ -94,6 +95,7 @@ function leaveDemoToMine() {
 store.load();
 applyTheme(store.prefs.theme);
 applyLang(store.prefs.lang || detectLang());
+initBackdrop();
 
 $('#menu-btn').innerHTML = icon('menu');
 $('#brand-mark').innerHTML = logo('');
@@ -138,6 +140,7 @@ initSettings({
   },
   setTheme(th) {
     applyTheme(th);
+    drawBackdrop(true);
     store.savePrefs();
     refreshSettings();
     render();

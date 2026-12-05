@@ -2,8 +2,9 @@
    L'accent vert est réservé aux réussites : case cochée, série, record. */
 
 :root {
-  --bg: #252527;
-  --bg-grad: radial-gradient(120% 80% at 50% -10%, #303034 0%, #28282b 45%, #222224 100%);
+  --bg: #323236;
+  /* Repli du fond (sans la trame) : même dégradé que le canvas #trame. */
+  --bg-grad: radial-gradient(circle at 50% 36%, #444449 0, #323236 80vh);
   --surface: #303033;
   --surface-2: #39393d;
   --surface-3: #46464b;
@@ -44,8 +45,8 @@
   color-scheme: dark;
 }
 :root[data-theme='light'] {
-  --bg: #efeee9;
-  --bg-grad: radial-gradient(120% 80% at 50% -10%, #f8f7f4 0%, #f0efea 45%, #e8e6e0 100%);
+  --bg: #e8e6e0;
+  --bg-grad: radial-gradient(circle at 50% 36%, #f8f7f4 0, #e8e6e0 80vh);
   --dl-q: #9c9aa2;
   --dl-q-o: 0.38;
   --dl-f0: #ffffff;
@@ -84,12 +85,22 @@
 }
 html {
   -webkit-text-size-adjust: 100%;
-  background: var(--bg);
+  background: var(--bg-grad, var(--bg)) fixed var(--bg);
+}
+/* Fond fixe : dégradé et trame ASCII (js/backdrop.js), derrière toute l'appli. */
+#trame {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100lvh;
+  z-index: -1;
+  pointer-events: none;
 }
 body {
   margin: 0;
   min-height: 100dvh;
-  background: var(--bg-grad, var(--bg)) fixed;
+  background: transparent;
   color: var(--text);
   font: 16px/1.5 var(--font);
   -webkit-font-smoothing: antialiased;
@@ -239,7 +250,7 @@ p {
   z-index: 1000;
   display: grid;
   place-items: center;
-  background: var(--bg);
+  background: var(--trame, none) center / cover no-repeat, var(--bg-grad) var(--bg);
   transition: opacity 0.25s ease-out;
   /* Filet de sécurité : si le script ne démarre pas, l'écran s'efface de lui-même. */
   animation: splash-off 0.3s 8s forwards;
@@ -1530,7 +1541,7 @@ dialog {
   margin: 0;
   padding: 0;
   border: 0;
-  background: var(--bg);
+  background: var(--trame, none) center / cover no-repeat, var(--bg-grad) var(--bg);
   overflow: hidden;
 }
 .tour::backdrop {
@@ -3267,4 +3278,16 @@ dialog {
     align-self: center;
     margin: 0;
   }
+}
+
+/* Textes posés directement sur la trame du fond : un halo de la couleur du fond les détache
+   des caractères, et l'objectif prend le gris secondaire (contraste AA sur le fond le plus clair). */
+.day-title,
+.day-foot,
+.grid-bar,
+.tour-in {
+  text-shadow: 0 0 2px var(--bg), 0 0 7px var(--bg), 0 0 14px var(--bg);
+}
+.day-title .goal-line {
+  color: var(--text-2);
 }

@@ -9,8 +9,8 @@
   "dir": "ltr",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
-  "background_color": "#252527",
-  "theme_color": "#252527",
+  "background_color": "#323236",
+  "theme_color": "#323236",
   "categories": ["productivity", "lifestyle", "education"],
   "prefer_related_applications": false,
   "icons": [
