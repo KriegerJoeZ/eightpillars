@@ -6,7 +6,7 @@ import { esc, todayStr } from './util.js';
 import { icon } from './icons.js';
 import { toast } from './toast.js';
 
-export const VERSION = '1.1.0';
+export const VERSION = '1.2.0';
 let dlg;
 let hooks;
 let pending = null; // données lues dans un fichier, en attente de confirmation

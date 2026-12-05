@@ -86,6 +86,12 @@ Pour essayer à une autre date, ajouter `?clock=AAAA-MM-JJ` à l'adresse (par ex
 - `sw.js`, `manifest.webmanifest` : application installable et hors ligne
 - `icons/` : logo et icônes, régénérés par `node tools/make-icons.mjs`
 
+## Installation sur ordinateur
+
+Sur Chrome ou Edge, un bouton discret « Installer » apparaît en haut à droite quand le navigateur propose l'installation (événement `beforeinstallprompt`). Il reste caché si l'appli est déjà installée ou si le navigateur ne le permet pas. Le manifest (`manifest.webmanifest`) donne le nom, la description, les icônes, l'affichage en fenêtre et deux captures (`screenshots/`), qu'Edge et Chrome montrent dans la fenêtre d'installation.
+
+Tous les chemins sont relatifs : l'appli fonctionne aussi dans un sous-dossier, par exemple `https://<compte>.github.io/eightpillars/`. Vérifié en local en servant le dossier sous `/eightpillars/` : service worker actif avec la portée `/eightpillars/`, appli utilisable hors ligne.
+
 ## Mettre une nouvelle version en ligne
 
 Ajouter tout nouveau fichier à la liste `ASSETS` de `sw.js` et changer le nom `CACHE` (par exemple `eight-pillars-v2`).

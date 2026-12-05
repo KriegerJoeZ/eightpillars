@@ -2244,6 +2244,25 @@ dialog {
   opacity: 0.7;
 }
 
+.appbar-r {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.install-btn {
+  min-height: 36px;
+  padding: 0 12px 0 8px;
+  font-size: 13.5px;
+  border: 1px solid var(--line-2);
+}
+.install-btn[hidden] {
+  display: none;
+}
+.install-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
 /* ---------- Mouvement réduit ---------- */
 @media (prefers-reduced-motion: reduce) {
   *,

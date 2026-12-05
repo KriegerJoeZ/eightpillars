@@ -19,6 +19,7 @@ const RENDER = { today: renderToday, grid: renderGrid, progress: renderProgress,
 // Collection et crédits s'ouvrent depuis Progrès : c'est cet onglet qui reste allumé.
 const TAB_OF = { collection: 'progress', credits: 'progress' };
 let view = 'today';
+let installEv = null; // invitation à installer (beforeinstallprompt), gardée pour le bouton
 const main = $('#view');
 
 const THEME_COLORS = { dark: '#0c0c0d', light: '#f3f2ef' };
@@ -40,6 +41,7 @@ function paintChrome() {
     b.querySelector('.tab-l').textContent = t('tab.' + b.dataset.v);
   });
   $('#menu-btn').setAttribute('aria-label', t('menu'));
+  paintInstall();
   const banner = $('#demo-banner');
   if (store.isDemo()) {
     banner.hidden = false;
@@ -189,6 +191,38 @@ if (!store.prefs.tourDone) openTour();
 // Au retour sur l'appli, un nouveau jour ou une nouvelle semaine a pu commencer.
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') store.tick();
+});
+
+// Installation (Chrome, Edge) : le bouton n'apparaît que si le navigateur la propose
+// et que l'appli n'est pas déjà ouverte comme appli installée.
+function standalone() {
+  return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+}
+function paintInstall() {
+  const b = $('#install-btn');
+  b.hidden = !installEv || standalone();
+  if (b.hidden) return;
+  b.innerHTML = `${icon('download')}<span>${t('st.installShort')}</span>`;
+  b.title = t('st.install');
+}
+addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installEv = e;
+  paintInstall();
+});
+addEventListener('appinstalled', () => {
+  installEv = null;
+  paintInstall();
+});
+$('#install-btn').addEventListener('click', async () => {
+  if (!installEv) return;
+  const ev = installEv;
+  ev.prompt();
+  try {
+    await ev.userChoice;
+  } catch (e) {}
+  installEv = null; // l'événement ne sert qu'une fois
+  paintInstall();
 });
 
 // Hors ligne : le service worker garde l'appli en cache.
