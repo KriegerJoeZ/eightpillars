@@ -217,8 +217,10 @@ else maybeSetup();
   const splash = $('#splash');
   const cycle = 8 * 125 + 350;
   setTimeout(() => {
+    const mark = $('#brand-mark');
+    if (mark) mark.innerHTML = logo('anim');
+    if (!splash) return; // page d'une version précédente encore en cache
     splash.classList.add('out');
-    $('#brand-mark').innerHTML = logo('anim');
     setTimeout(() => splash.remove(), 300);
   }, Math.max(0, cycle - performance.now()));
 }
