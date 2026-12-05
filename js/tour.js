@@ -1,5 +1,9 @@
-// Présentation du premier lancement : la grille de Paul se remplit étape par étape.
-import { t, getLang, freqLabel } from './i18n.js';
+// Présentation du premier lancement : la grille de Paul, racontée en 8 temps.
+// Pas de boutons Suivant / Retour : on avance en faisant défiler (doigt, molette, pavé tactile,
+// flèches du clavier). Une seule position continue `pos` (0 … 7) pilote toutes les transitions :
+// elles suivent le geste et se rejouent à l'envers quand on revient.
+// Tout passe par transform / opacity / filter (pas de mise en page à chaque image).
+import { t, getLang } from './i18n.js';
 import { buildPaul, TOUR_DAY } from './paul.js';
 import { series, pillarOf, actionOf } from './model.js';
 import { esc, sg, reducedMotion } from './util.js';
@@ -10,162 +14,439 @@ import { pieceBg } from './cards.js';
 import { artTitle, artDate, rarLabel } from './art.js';
 
 const STEPS = 8;
-const TOUR_ART = 'vermeer-street'; // mise en cache d'office par le service worker
+const LAST = STEPS - 1;
+const TOUR_ART = 'hokusai-wave'; // mise en cache d'office par le service worker
+const HEALTH = 2; // pilier « Santé et énergie » de Paul
+const HEALTH_BLOCK = 2; // son bloc dans la grille 9 × 9 (en haut à droite)
+const REVEAL = [0, 2, 6, 8, 1, 3, 5, 7]; // ordre de dévoilement des 8 morceaux ; le centre en dernier
+
 let dlg;
-let step = 0;
 let paul;
 let ticked;
 let hooks;
+let rm = false; // prefers-reduced-motion : simples fondus
+let pos = 0; // position affichée
+let target = 0; // position visée
+let raf = 0;
+let els = null; // éléments de la scène, gardés pour ne pas les rechercher à chaque image
+let lastStep = -1;
+
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const seg = (a, b) => clamp((pos - a) / (b - a)); // avancement entre deux positions
+const eo = (x) => 1 - Math.pow(1 - x, 3);
+const eio = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+
+// Écrit une valeur de style seulement si elle a changé.
+function css(el, k, v) {
+  const c = el._c || (el._c = {});
+  if (c[k] === v) return;
+  c[k] = v;
+  el.style[k] = v;
+}
+const op = (el, v) => {
+  css(el, 'opacity', v <= 0.001 ? '0' : v >= 0.999 ? '1' : v.toFixed(3));
+  css(el, 'visibility', v <= 0.001 ? 'hidden' : 'visible');
+};
+const tf = (el, v) => css(el, 'transform', rm ? 'none' : v);
+
+// Texte avec *mots en italique* : liste de morceaux { s, em }.
+function parts(str) {
+  return str.split(/(\*[^*]+\*)/).filter(Boolean).map((s) => (s[0] === '*' ? { s: s.slice(1, -1), em: true } : { s, em: false }));
+}
+const plain = (ps) => ps.map((p) => p.s).join('');
+// Les n premiers caractères, italiques comprises.
+function typed(ps, n) {
+  let out = '';
+  for (const p of ps) {
+    if (n <= 0) break;
+    const s = esc(p.s.slice(0, n));
+    out += p.em ? `<em>${s}</em>` : s;
+    n -= p.s.length;
+  }
+  return out;
+}
+function write(el, html) {
+  if (el._h === html) return;
+  el._h = html;
+  el.innerHTML = html;
+}
+function writeText(el, str, f) {
+  if (rm) f = 1;
+  const n = Math.round(str.length * clamp(f));
+  if (el._n === n && el._s === str) return;
+  el._n = n;
+  el._s = str;
+  el.textContent = str.slice(0, n);
+}
 
 export function initTour(h) {
   hooks = h;
   dlg = document.createElement('dialog');
   dlg.className = 'tour';
   dlg.id = 'tour';
-  dlg.setAttribute('aria-labelledby', 'tour-t');
+  dlg.setAttribute('aria-label', 'Eight Pillars');
   document.body.appendChild(dlg);
   dlg.addEventListener('click', (e) => {
+    // Le clic qui suit aussitôt un glissé ne compte pas (il n'est pas toujours émis).
+    if (e.timeStamp - dragEnd < 80) return;
     const b = e.target.closest('[data-k]');
     if (!b) return;
     const k = b.dataset.k;
-    if (k === 'next') go(step + 1);
-    else if (k === 'back') go(step - 1);
-    else if (k === 'skip') finish('skip');
+    if (k === 'skip') finish('skip');
     else if (k === 'start') finish('start');
     else if (k === 'explore') finish('explore');
     else if (k === 'tick') {
       const id = b.dataset.id;
       ticked.has(id) ? ticked.delete(id) : ticked.add(id);
       paintDay();
-      const again = dlg.querySelector(`[data-k="tick"][data-id="${id}"]`);
-      if (again) again.focus({ preventScroll: true });
     }
   });
   document.addEventListener('keydown', (e) => {
     if (!dlg.open || (e.target.closest && e.target.closest('textarea,input'))) return;
-    if (e.key === 'ArrowRight' && step < STEPS - 1) go(step + 1);
-    else if (e.key === 'ArrowLeft' && step > 0) go(step - 1);
+    const k = e.key;
+    const at = Math.round(target);
+    if (k === 'ArrowRight' || k === 'ArrowDown' || k === 'PageDown') moveTo(at + 1);
+    else if (k === 'ArrowLeft' || k === 'ArrowUp' || k === 'PageUp') moveTo(at - 1);
+    else if (k === 'Home') moveTo(0);
+    else if (k === 'End') moveTo(LAST);
+    else if (k === ' ' && !(e.target.closest && e.target.closest('button'))) moveTo(at + 1);
+    else return;
+    e.preventDefault();
   });
   dlg.addEventListener('cancel', (e) => {
     e.preventDefault();
     finish('skip');
   });
+  addEventListener('resize', () => {
+    if (els) els.gw = 0; // largeur de la grille, remesurée au besoin
+  });
+  dlg.addEventListener('wheel', onWheel, { passive: false });
+  dlg.addEventListener('pointerdown', onDown);
+  dlg.addEventListener('pointermove', onMove);
+  dlg.addEventListener('pointerup', onUp);
+  dlg.addEventListener('pointercancel', onUp);
 }
 
 export function openTour() {
   paul = buildPaul(getLang());
   ticked = new Set();
-  step = 0;
-  paint(true);
+  pos = target = 0;
+  build();
   if (!dlg.open) dlg.showModal();
+  dlg.querySelector('.tour-in').focus({ preventScroll: true });
 }
 export const tourOpen = () => dlg && dlg.open;
 export function refreshTour() {
   if (tourOpen()) {
     paul = buildPaul(getLang());
-    paint(false);
+    build();
   }
 }
 
 function finish(how) {
+  cancelAnimationFrame(raf);
+  raf = 0;
   dlg.close();
   hooks.onFinish(how, paul);
 }
 
-function go(n) {
-  step = Math.max(0, Math.min(STEPS - 1, n));
-  paint(true);
+// --- Défilement ---
+function moveTo(n) {
+  target = clamp(n, 0, LAST);
+  loop();
+}
+function loop() {
+  if (raf) return;
+  const stepFn = () => {
+    const d = target - pos;
+    pos = Math.abs(d) < 0.002 ? target : pos + d * (rm ? 0.4 : 0.16);
+    render();
+    raf = pos === target ? 0 : requestAnimationFrame(stepFn);
+  };
+  raf = requestAnimationFrame(stepFn);
+}
+// Après un geste, on se pose sur l'étape la plus proche dans le sens du mouvement.
+function settle(dir) {
+  const fl = Math.floor(target + 1e-6);
+  const fr = target - fl;
+  if (fr > 1e-3) target = dir > 0 ? (fr > 0.12 ? fl + 1 : fl) : dir < 0 ? (fr < 0.88 ? fl : fl + 1) : Math.round(target);
+  moveTo(target);
 }
 
-// Grille 9×9 miniature : quelles cases sont remplies à l'étape s.
-function miniGrid(s, animate) {
-  let html = '';
-  let k = 0;
+let wheelT = 0;
+let wheelDir = 0;
+function onWheel(e) {
+  if (e.ctrlKey) return;
+  e.preventDefault();
+  const k = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 800 : 1;
+  const d = (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * k;
+  if (!d) return;
+  wheelDir = Math.sign(d);
+  target = clamp(target + d / 420, 0, LAST);
+  loop();
+  clearTimeout(wheelT);
+  wheelT = setTimeout(() => settle(wheelDir), 140);
+}
+
+let drag = null;
+let dragEnd = -1e9;
+function onDown(e) {
+  if (e.button > 0 || e.target.closest('.tour-exits, .tour-top')) return;
+  drag = { x: e.clientX, y: e.clientY, from: target, axis: null, id: e.pointerId, t: e.timeStamp, last: e.clientX, lastY: e.clientY, v: 0 };
+}
+function onMove(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.x;
+  const dy = e.clientY - drag.y;
+  if (!drag.axis) {
+    if (Math.hypot(dx, dy) < 9) return;
+    drag.axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+    try {
+      dlg.setPointerCapture(e.pointerId);
+    } catch (er) {}
+  }
+  const span = drag.axis === 'x' ? Math.min(innerWidth, 520) * 0.8 : innerHeight * 0.55;
+  const delta = drag.axis === 'x' ? -dx : -dy;
+  const dt = Math.max(1, e.timeStamp - drag.t);
+  const step = drag.axis === 'x' ? drag.last - e.clientX : drag.lastY - e.clientY;
+  drag.v = 0.7 * drag.v + 0.3 * (step / dt);
+  drag.t = e.timeStamp;
+  drag.last = e.clientX;
+  drag.lastY = e.clientY;
+  pos = target = clamp(drag.from + delta / span, 0, LAST);
+  cancelAnimationFrame(raf);
+  raf = 0;
+  render();
+}
+function onUp(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const d = drag;
+  drag = null;
+  if (!d.axis) return;
+  dragEnd = e.timeStamp;
+  const dir = Math.abs(d.v) > 0.25 ? Math.sign(d.v) : Math.sign(target - d.from) * (Math.abs(target - d.from) > 0.25 ? 1 : 0);
+  settle(dir || 0);
+}
+
+// --- Construction de la scène (une fois par ouverture ou changement de langue) ---
+function build() {
+  rm = reducedMotion();
+  const g = paul.grid;
+  const a = ART_BY_ID[TOUR_ART];
+  const rows = series(paul);
+  const vals = rows.map((r) => r.cum);
+  // Grille 9 × 9 : 9 blocs de 9 cases, chaque case a un fond (vide) et un remplissage.
+  let grid = '';
   for (let b = 0; b < 9; b++) {
     let cells = '';
     for (let c = 0; c < 9; c++) {
       const type = b === 4 && c === 4 ? 'g' : b === 4 || c === 4 ? 'p' : 'a';
-      const stepOf = type === 'g' ? 1 : type === 'p' ? 2 : 3;
-      const filled = s >= stepOf;
-      const isNew = animate && s === stepOf;
-      const hl = s === 3 && b === 2 ? ' hl' : ''; // pilier « Santé et énergie » (pilier 3)
-      cells += `<i class="${filled ? 'f-' + type : ''}${isNew ? ' new' : ''}${hl}" style="--i:${isNew ? (type === 'a' ? k++ : type === 'p' ? k++ * 4 : 0) : 0}"></i>`;
+      cells += `<i><b class="f-${type}"></b></i>`;
     }
-    html += `<span class="tb">${cells}</span>`;
+    grid += `<span class="tb">${cells}${b === HEALTH_BLOCK ? '<s class="tb-ring"></s>' : ''}</span>`;
   }
-  return `<div class="tour-grid" aria-hidden="true">${html}</div>`;
-}
-
-function dayScore() {
-  return TOUR_DAY.reduce((n, id) => n + (ticked.has(id) ? 1 : -1), 0);
+  const acts = g.pillars[HEALTH].actions;
+  const tiles = Array.from({ length: 9 }, (_, c) => {
+    const ai = [0, 1, 2, 3, null, 4, 5, 6, 7][c];
+    const lb = ai === null ? g.pillars[HEALTH].name : acts[ai].t;
+    return `<i class="tt${c === 4 ? ' ctr' : ''}"><span class="pz" style="${pieceBg(a, c)}"></span><span class="lb">${esc(lb)}</span></i>`;
+  }).join('');
+  dlg.innerHTML = `<div class="tour-in${rm ? ' rm' : ''}" tabindex="-1">
+    <header class="tour-top"><span class="dots" aria-hidden="true">${Array.from({ length: STEPS }, () => '<i></i>').join('')}</span><button class="link" data-k="skip">${t('tour.skip')}</button></header>
+    <div class="tv" aria-hidden="true">
+      <div class="tl l-paul"><span class="paul-ic">${icon('user')}</span><strong>Paul</strong></div>
+      <div class="tl l-grid"><div class="tour-grid">${grid}</div>
+        <div class="tcap"><p class="c-goal"></p>
+          <div class="c-chips">${g.pillars.map(() => '<span class="tchip"></span>').join('')}</div>
+          <ul class="c-acts">${acts.map(() => '<li></li>').join('')}</ul></div></div>
+      <div class="tl l-day"><div class="tour-score"><span class="eyebrow">${t('today.score')}</span><span class="big num"></span></div>
+        <div class="tour-day">${TOUR_DAY.map((id) => {
+          const x = g.pillars[pillarOf(id)].actions[actionOf(id)];
+          return `<button class="task" data-k="tick" data-id="${id}" aria-pressed="false"><span class="box" aria-hidden="true">${icon('check')}</span><span class="task-t">${esc(x.t)}<small class="muted">${esc(g.pillars[pillarOf(id)].name)}</small></span><span class="pts num"></span></button>`;
+        }).join('')}</div></div>
+      <div class="tl l-curve"><div class="tc-head"><span class="eyebrow">${t('pr.total')}</span><span class="big num"></span></div>
+        <svg viewBox="0 0 300 140" preserveAspectRatio="none"><path class="tc-line" d="${sparkPath(vals, 300, 140, 8)}"/></svg></div>
+      <div class="tl l-art rar-${a.rarity}"><div class="ta-grid">${tiles}</div>
+        <div class="ta-cap"><span class="rar-tag">${rarLabel(a.rarity)}</span><strong>${esc(artTitle(a))}</strong><small class="muted">${esc(a.artist)} · ${esc(artDate(a))}</small></div></div>
+      <div class="tl l-end">${icon('logo')}<span class="wordmark">Eight Pillars</span></div>
+    </div>
+    <div class="tour-text"><p class="tmain" aria-hidden="true"></p><p class="vh" aria-live="polite"></p></div>
+    <div class="tour-foot"><p class="tour-hint">${icon('left')}<span>${t('tour.hint')}</span>${icon('right')}</p>
+    <div class="tour-exits"><button class="btn primary wide" data-k="start">${hooks.hasData() ? t('tour.mine') : t('tour.start')}</button><button class="btn ghost wide" data-k="explore">${t('tour.explore')}</button></div></div>
+  </div>`;
+  const $ = (s) => dlg.querySelector(s);
+  const $$ = (s) => [...dlg.querySelectorAll(s)];
+  // Place de chaque case dans la grille 9 × 9 (ligne, colonne), pour les vagues.
+  const cells = $$('.tour-grid .tb').flatMap((blk, b) =>
+    [...blk.querySelectorAll('b')].map((el, c) => {
+      const r = Math.floor(b / 3) * 3 + Math.floor(c / 3);
+      const col = (b % 3) * 3 + (c % 3);
+      return { el, b, c, w: (r + col) / 16, type: b === 4 && c === 4 ? 'g' : b === 4 || c === 4 ? 'p' : 'a' };
+    })
+  );
+  els = {
+    inner: $('.tour-in'),
+    dots: $$('.dots i'),
+    skip: $('[data-k="skip"]'),
+    paul: $('.l-paul'),
+    gridL: $('.l-grid'),
+    grid: $('.tour-grid'),
+    blocks: $$('.tour-grid .tb'),
+    ring: $('.tb-ring'),
+    cells,
+    cap: $('.tcap'),
+    goal: $('.c-goal'),
+    chipsBox: $('.c-chips'),
+    chips: $$('.tchip'),
+    actsBox: $('.c-acts'),
+    acts: $$('.c-acts li'),
+    day: $('.l-day'),
+    score: $('.l-day .big'),
+    tasks: $$('.l-day .task'),
+    curve: $('.l-curve'),
+    total: $('.l-curve .big'),
+    line: $('.l-curve svg'),
+    last: vals[vals.length - 1] || 0,
+    art: $('.l-art'),
+    tiles: $$('.l-art .tt'),
+    artCap: $('.ta-cap'),
+    end: $('.l-end'),
+    text: $('.tmain'),
+    live: $('.tour-text .vh'),
+    hint: $('.tour-hint'),
+    exits: $('.tour-exits'),
+    texts: Array.from({ length: STEPS }, (_, i) => parts(t('tour.s' + i))),
+  };
+  lastStep = -1;
+  render();
 }
 
 function paintDay() {
-  const w = dlg.querySelector('#tour-day');
-  if (!w) return;
+  render(true);
+}
+
+// --- Rendu d'une position ---
+function render(force) {
+  if (!els) return;
+  const E = els;
   const g = paul.grid;
-  w.innerHTML = `<div class="tour-score"><span class="eyebrow">${t('today.score')}</span><span class="big num">${sg(dayScore())}</span></div>
-    ${TOUR_DAY.map((id) => {
-      const on = ticked.has(id);
-      const a = g.pillars[pillarOf(id)].actions[actionOf(id)];
-      return `<button class="task${on ? ' on' : ''}" data-k="tick" data-id="${id}" aria-pressed="${on}"><span class="box" aria-hidden="true">${icon('check')}</span><span class="task-t">${esc(a.t)}<small class="muted">${esc(g.pillars[pillarOf(id)].name)}</small></span><span class="pts num">${on ? '+1' : '−1'}</span></button>`;
-    }).join('')}`;
-}
+  const at = Math.round(pos);
+  E.dots.forEach((d, i) => (d.className = i === at ? 'on' : i < at ? 'past' : ''));
+  op(E.skip, 1 - seg(6.4, 6.7));
+  op(E.hint, 1 - seg(0.05, 0.35));
 
-function curve() {
-  const rows = series(paul);
-  const vals = rows.map((r) => r.cum);
-  const d = sparkPath(vals, 300, 140, 8);
-  const last = vals[vals.length - 1];
-  return `<div class="tour-curve"><div class="tc-head"><span class="eyebrow">${t('pr.total')}</span><span class="big num">${sg(last)}</span></div>
-    <svg viewBox="0 0 300 140" preserveAspectRatio="none" aria-hidden="true"><path class="tc-line${reducedMotion() ? '' : ' draw'}" d="${d}" pathLength="1"/></svg></div>`;
-}
-
-// Un tableau qui se dévoile morceau par morceau, puis la carte gagnée.
-function artReveal() {
-  const a = ART_BY_ID[TOUR_ART];
-  const order = [0, 1, 2, 5, 8, 7, 6, 3];
-  const cells = Array.from({ length: 9 }, (_, c) => {
-    const k = c === 4 ? 8 : order.indexOf(c);
-    return `<i class="${c === 4 ? 'ta-c' : ''}"><span class="pz" style="${pieceBg(a, c)};--i:${k}"></span></i>`;
-  }).join('');
-  return `<div class="tour-art rar-${a.rarity}${reducedMotion() ? ' still' : ''}">
-    <div class="ta-grid" aria-hidden="true">${cells}</div>
-    <div class="ta-cap"><span class="rar-tag">${rarLabel(a.rarity)}</span><strong>${esc(artTitle(a))}</strong><small class="muted">${esc(a.artist)} · ${esc(artDate(a))}</small></div>
-  </div>`;
-}
-
-function visual(s, animate) {
-  const g = paul.grid;
-  if (s <= 3) {
-    let caption = '';
-    if (s === 0) caption = `<div class="paul"><span class="avatar">P</span><span><strong>Paul</strong><small class="muted">${esc(g.goal)}</small></span></div>`;
-    if (s === 1) caption = `<p class="tour-goal">${esc(g.goal)}</p>`;
-    if (s === 2) caption = `<div class="tour-chips">${g.pillars.map((p, i) => `<span class="tchip" style="--i:${i}">${esc(p.name)}</span>`).join('')}</div>`;
-    if (s === 3)
-      caption = `<ul class="tour-acts">${g.pillars[2].actions.map((a, i) => `<li style="--i:${i}"><span>${esc(a.t)}</span><small class="muted">${esc(freqLabel(a.d))}</small></li>`).join('')}</ul>`;
-    return miniGrid(s, animate) + caption;
+  // Texte principal : l'ancien s'efface, le nouveau s'écrit.
+  const i = Math.min(LAST, Math.floor(pos));
+  const f = pos - i;
+  if (rm) write(E.text, typed(E.texts[at], 1e4));
+  else if (f < 0.4 || i === LAST) write(E.text, typed(E.texts[i], Math.round(plain(E.texts[i]).length * (i === LAST ? 1 : 1 - f / 0.4))));
+  else write(E.text, typed(E.texts[i + 1], Math.round(plain(E.texts[i + 1]).length * clamp((f - 0.4) / 0.5))));
+  if (rm) op(E.text, 1 - 2 * Math.abs(pos - at) * 0.8);
+  if (at !== lastStep) {
+    lastStep = at;
+    E.live.textContent = plain(E.texts[at]);
   }
-  if (s === 4) return `<div id="tour-day" class="tour-day"></div>`;
-  if (s === 5) return curve();
-  if (s === 6) return artReveal();
-  return `<div class="tour-end">${icon('logo')}<span class="wordmark">Eight Pillars</span></div>`;
-}
 
-function paint(animate) {
-  const s = step;
-  const dots = Array.from({ length: STEPS }, (_, i) => `<i class="${i === s ? 'on' : i < s ? 'past' : ''}"></i>`).join('');
-  const last = s === STEPS - 1;
-  const nav = last
-    ? `<div class="tour-exits"><button class="btn primary wide" data-k="start">${hooks.hasData() ? t('tour.mine') : t('tour.start')}</button><button class="btn ghost wide" data-k="explore">${t('tour.explore')}</button></div>`
-    : `<div class="tour-nav">${s > 0 ? `<button class="btn ghost" data-k="back">${t('tour.back')}</button>` : '<span></span>'}<button class="btn primary" data-k="next">${t('tour.next')}${icon('right')}</button></div>`;
-  dlg.innerHTML = `<div class="tour-in">
-    <header class="tour-top"><span class="dots" aria-hidden="true">${dots}</span>${last ? '' : `<button class="link" data-k="skip">${t('tour.skip')}</button>`}</header>
-    <div class="tour-visual${animate ? ' enter' : ''}">${visual(s, animate)}</div>
-    <div class="tour-text${animate ? ' enter' : ''}"><h2 id="tour-t">${t('tour.s' + s + 't')}</h2><p>${t('tour.s' + s)}</p></div>
-    ${nav}
-  </div>`;
-  if (s === 4) paintDay();
-  const primary = dlg.querySelector('.btn.primary');
-  if (primary) primary.focus({ preventScroll: true });
+  // 0 → 1 : Paul s'efface, puis la grille apparaît bloc par bloc (haut gauche → bas droite).
+  const pf = seg(0, 0.3);
+  op(E.paul, 1 - pf);
+  tf(E.paul, `scale(${1 - 0.08 * pf})`);
+  E.blocks.forEach((el, b) => {
+    const a = rm ? seg(0.3, 0.8) : eo(seg(0.3 + b * 0.06, 0.52 + b * 0.06));
+    op(el, a);
+    tf(el, `scale(${0.6 + 0.4 * a})`);
+  });
+  // Remplissages : objectif (0 → 1), piliers (1 → 2), actions (2 → 3), en vague.
+  for (const c of E.cells) {
+    let v;
+    if (c.type === 'g') v = seg(0.55, 0.85);
+    else if (c.type === 'p') v = rm ? seg(1.2, 1.8) : seg(1.1 + c.w * 0.6, 1.35 + c.w * 0.6);
+    else v = rm ? seg(2.2, 2.8) : seg(2.1 + c.w * 0.6, 2.35 + c.w * 0.6);
+    op(c.el, v);
+  }
+  op(E.ring, seg(2.75, 3));
+
+  // 3 → 4 : zoom dans le bloc « Santé et énergie » jusqu'à la page où l'on coche.
+  // Le centre du bloc (en haut à droite, à un tiers de la grille) vient au centre en grossissant.
+  const z = eio(seg(3.05, 3.85));
+  const sc = 1 + 2.6 * z;
+  const w3 = (E.gw || (E.gw = E.grid.offsetWidth)) / 3;
+  const m = w3 * (sc - 1 + z); // le centre du bloc se rapproche du centre en ligne droite
+  tf(E.grid, `translate(${(-m).toFixed(1)}px, ${m.toFixed(1)}px) scale(${sc.toFixed(3)})`);
+  op(E.grid, 1 - seg(3.4, 3.8));
+  op(E.gridL, pos < 4.2 ? 1 : 0);
+
+  // Légendes sous la grille : l'objectif, les piliers, les actions, qui s'écrivent.
+  op(E.goal, seg(0.4, 0.5) * (1 - seg(1.05, 1.25)));
+  writeText(E.goal, g.goal, seg(0.45, 0.95));
+  op(E.chipsBox, seg(1.15, 1.2) * (1 - seg(2.05, 2.25)));
+  E.chips.forEach((el, k) => {
+    const v = seg(1.2 + k * 0.06, 1.5 + k * 0.06);
+    op(el, v > 0 ? 1 : 0);
+    writeText(el, g.pillars[k].name, v);
+  });
+  op(E.actsBox, seg(2.2, 2.25) * (1 - seg(3.1, 3.4)));
+  tf(E.actsBox, `scale(${1 + 0.5 * z})`);
+  E.acts.forEach((el, k) => {
+    const v = seg(2.25 + k * 0.06, 2.55 + k * 0.06);
+    op(el, v > 0 ? 1 : 0);
+    writeText(el, g.pillars[HEALTH].actions[k].t, v);
+  });
+
+  // 4 : la page du soir. 4 → 5 : les actions se cochent toutes seules, puis la courbe décolle.
+  const dIn = seg(3.5, 3.95);
+  const dOut = seg(4.4, 4.6);
+  op(E.day, dIn * (1 - dOut));
+  tf(E.day, `scale(${0.9 + 0.1 * eo(dIn)}) translateY(${-24 * dOut}px)`);
+  css(E.day, 'pointerEvents', pos > 3.8 && pos < 4.4 ? 'auto' : 'none');
+  let score = 0;
+  E.tasks.forEach((el, k) => {
+    const id = el.dataset.id;
+    const on = ticked.has(id) || pos >= 4.05 + k * 0.06;
+    score += on ? 1 : -1;
+    if (force || el._on !== on) {
+      el._on = on;
+      el.classList.toggle('on', on);
+      el.setAttribute('aria-pressed', String(on));
+      el.querySelector('.pts').textContent = on ? '+1' : '−1';
+    }
+  });
+  write(E.score, sg(score));
+  const cIn = seg(4.58, 4.8);
+  const draw = eio(seg(4.62, 5));
+  op(E.curve, cIn * (1 - seg(5.05, 5.25)));
+  tf(E.curve, `translateY(${(1 - eo(cIn)) * 20}px)`);
+  // La courbe se dévoile de gauche à droite (découpe, sans recalcul de tracé).
+  css(E.line, 'clipPath', `inset(-10% ${((rm ? 0 : 1 - draw) * 100).toFixed(2)}% -10% 0)`);
+  write(E.total, sg(Math.round(E.last * (rm ? 1 : draw))));
+
+  // 5 → 6 : La Grande Vague en 9 morceaux flous qui deviennent nets un à un (paliers de flou),
+  // avec le nom des actions, puis les morceaux se rejoignent (effet de la vidéo de présentation).
+  const aIn = seg(5.15, 5.35);
+  op(E.art, aIn * (1 - seg(6.1, 6.35)));
+  tf(E.art, `scale(${0.94 + 0.06 * eo(aIn)})`);
+  const join = eio(seg(5.86, 6));
+  const gap = 7 * (1 - join);
+  E.tiles.forEach((el, c) => {
+    const k = c === 4 ? 8 : REVEAL.indexOf(c);
+    const kt = 5.45 + k * 0.05;
+    const p = seg(kt - 0.12, kt);
+    const st = p >= 1 ? 1 : Math.floor(p * 4) / 4;
+    css(el.firstChild, 'filter', `blur(${(12 * (1 - st)).toFixed(1)}px) saturate(${(0.4 + 0.6 * st).toFixed(2)}) brightness(${(0.55 + 0.45 * st).toFixed(2)})`);
+    const r = Math.floor(c / 3) - 1;
+    const col = (c % 3) - 1;
+    tf(el, `translate(${col * gap}px, ${r * gap}px) scale(${(1 + 0.01 * join).toFixed(4)})`);
+    css(el, 'borderRadius', `${(7 * (1 - join)).toFixed(1)}px`);
+    op(el.lastChild, 1 - seg(5.84, 5.94));
+  });
+  op(E.artCap, seg(5.9, 6));
+
+  // 6 → 7 : le logo, puis les deux sorties.
+  const eIn = seg(6.4, 6.8);
+  op(E.end, eIn);
+  tf(E.end, `scale(${0.85 + 0.15 * eo(eIn)})`);
+  const x = seg(6.6, 7);
+  op(E.exits, x);
+  css(E.exits, 'pointerEvents', x > 0.9 ? 'auto' : 'none');
+  E.exits.inert = x < 0.9;
 }

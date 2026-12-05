@@ -2,10 +2,10 @@
 // Changer CACHE quand la liste des fichiers change.
 // Les tableaux (art/) vont dans un cache à part, ART_CACHE : une image n'y entre qu'une fois tirée
 // (l'appli la demande à ce moment-là) ; seule l'image de la présentation est mise en cache d'office.
-const CACHE = 'eight-pillars-v7';
+const CACHE = 'eight-pillars-v8';
 // Changer le numéro si des fichiers de art/ sont remplacés (l'appli remet alors en cache ceux qui sont tirés).
 const ART_CACHE = 'eight-pillars-art-1';
-const TOUR_ART = 'art/vermeer-street.webp';
+const TOUR_ART = 'art/hokusai-wave.webp';
 const ASSETS = [
   './',
   'index.html',
@@ -32,6 +32,7 @@ const ASSETS = [
   'js/art-text.js',
   'js/art.js',
   'js/guide.js',
+  'js/setup.js',
   'icons/icon.svg',
   'icons/icon-192.png',
   'icons/icon-512.png',
