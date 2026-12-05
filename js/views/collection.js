@@ -71,7 +71,6 @@ export function renderCredits(root) {
     <h1>${t('cred.title')}</h1>
     <p class="muted">${t('cred.intro')}</p>
     <ol class="cred-list">${rows}</ol>
-    <p class="muted small">${t('st.legal')}</p>
   </div>`;
 }
 // Les boutons data-k="go" sont gérés par le gestionnaire commun de #view (voir views/today.js).

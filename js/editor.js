@@ -52,17 +52,15 @@ export function openEditor({ kind, p, a }) {
   const g = store.data().grid;
   ED = { kind, p, a };
   let title;
-  let sub;
+  let sub = '';
   let value;
   let max;
   if (kind === 'goal') {
     title = t('ed.goalTitle');
-    sub = t('ed.goalSub');
     value = g.goal;
     max = 200;
   } else if (kind === 'pillar') {
     title = t('ed.pillarTitle', p + 1);
-    sub = t('ed.pillarSub');
     value = g.pillars[p].name;
     max = 80;
   } else {
@@ -76,7 +74,7 @@ export function openEditor({ kind, p, a }) {
   dlg.innerHTML = `<form method="dialog" class="sheet-in" onsubmit="return false">
     <div class="grab" aria-hidden="true"></div>
     <header class="sheet-h"><h2 id="ed-t">${esc(title)}</h2><button type="button" class="icon-btn" data-k="cancel" aria-label="${t('st.close')}">${icon('close')}</button></header>
-    <p class="muted">${esc(sub)}</p>
+    ${sub ? `<p class="muted">${esc(sub)}</p>` : ''}
     <textarea id="ed-x" rows="3" maxlength="${max}">${esc(value)}</textarea>
     ${
       kind === 'action'

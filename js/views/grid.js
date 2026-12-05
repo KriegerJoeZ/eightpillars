@@ -90,14 +90,14 @@ export function renderGrid(root) {
   const g = d.grid;
   const v = dayView(d, todayStr());
   const cx = { done: new Set(v.done), planned: new Set(v.planned), check: ui.mode === 'check' };
-  const hint = t(cx.check ? 'grid.hintCheck' : 'grid.hintCells');
+  const hint = cx.check ? `<p class="muted hint">${t('grid.hintCheck')}</p>` : '';
   if (desktopMQ.matches) {
-    root.innerHTML = `<div class="grid-view desk">${modeSwitch()}<p class="muted hint">${hint}</p>
+    root.innerHTML = `<div class="grid-view desk">${modeSwitch()}${hint}
       <div class="mandala">${Array.from({ length: 9 }, (_, b) => block(d, b, cx)).join('')}</div></div>`;
     return;
   }
   if (ui.zoom === null) {
-    root.innerHTML = `<div class="grid-view">${modeSwitch()}<p class="muted hint">${t('grid.hintBlocks')}</p>
+    root.innerHTML = `<div class="grid-view">${modeSwitch()}
       <div class="board">${Array.from({ length: 9 }, (_, b) => blockCard(d, b)).join('')}</div></div>`;
     return;
   }
@@ -111,7 +111,7 @@ export function renderGrid(root) {
     ${modeSwitch()}
     <h2 class="zoom-t">${esc(title)}</h2>
     <div class="zoom-grid">${block(d, b, cx)}</div>
-    <p class="muted hint">${hint}</p></div>`;
+    ${hint}</div>`;
 }
 
 // Sélecteur discret « Cocher / Modifier ».

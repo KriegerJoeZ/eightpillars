@@ -108,7 +108,7 @@ function colCard(d) {
     : bp >= 0 ? mini3(d, bp, 'm3 col-m3') : '';
   return `<button class="card stat col-card" data-k="go" data-v="collection">
     <span class="eyebrow">${t('pr.collection')}</span>
-    <span class="col-row">${thumb}<span><span class="mid num">${c.owned.length}<small> / ${ART.length}</small></span><span class="muted small">${t('pr.colSub', c.owned.length, ART.length)}</span></span></span>
+    <span class="col-row">${thumb}<span><span class="mid num">${c.owned.length}<small> / ${ART.length}</small></span></span></span>
     <span class="link">${t('pr.colOpen')}${icon('right')}</span>
   </button>`;
 }
