@@ -21,7 +21,7 @@ export function renderProgress(root) {
   const g = d.grid;
   const all = series(d);
   if (!all.length) {
-    root.innerHTML = `<section class="empty-state card"><div class="empty-mark">${icon('progress')}</div><h2>${t('pr.emptyTitle')}</h2><p class="muted">${t('pr.emptyText')}</p><button class="btn primary" data-k="go" data-v="today">${t('pr.emptyBtn')}</button><button class="link col-link" data-k="go" data-v="collection">${t('pr.collection')}</button></section>`;
+    root.innerHTML = `<h1 class="vh">${t('tab.progress')}</h1><section class="empty-state card"><div class="empty-mark">${icon('progress')}</div><h2>${t('pr.emptyTitle')}</h2><p class="muted">${t('pr.emptyText')}</p><button class="btn primary" data-k="go" data-v="today">${t('pr.emptyBtn')}</button><button class="link col-link" data-k="go" data-v="collection">${t('pr.collection')}</button></section>`;
     return;
   }
   const from = ui.range ? shiftDay(todayStr(), -(ui.range - 1)) : '0000-00-00';
@@ -62,7 +62,7 @@ export function renderProgress(root) {
     })
     .join('');
 
-  root.innerHTML = `<div class="progress">
+  root.innerHTML = `<h1 class="vh">${t('tab.progress')}</h1><div class="progress">
     <div class="bento">
       <article class="card stat total">
         <span class="eyebrow">${t('pr.total')}${isRecord ? ` <span class="badge">${t('pr.record')}</span>` : ''}</span>

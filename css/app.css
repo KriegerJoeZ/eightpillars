@@ -85,6 +85,9 @@
 }
 html {
   -webkit-text-size-adjust: 100%;
+  /* Un élément atteint au clavier ne passe jamais sous les barres fixes. */
+  scroll-padding-top: 72px;
+  scroll-padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 24px);
   background: var(--bg-grad, var(--bg)) fixed var(--bg);
 }
 /* Fond fixe : dégradé et trame ASCII (js/backdrop.js), derrière toute l'appli. */
@@ -386,6 +389,32 @@ p {
   background: var(--surface-2);
   border: 1px solid var(--line-2);
   font-size: 14px;
+}
+/* Très petits écrans (320 px) : bandeau sur deux étages, barres sans libellés superflus. */
+@media (max-width: 379px) {
+  .demo-banner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px 10px 10px 14px;
+    font-size: 13.5px;
+  }
+  .heat-sw {
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+  .lvl-btn span,
+  .install-btn span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .install-btn {
+    padding: 0 9px;
+  }
 }
 .demo-banner[hidden] {
   display: none;
@@ -854,12 +883,13 @@ p {
   border: 1px solid var(--line-2);
   background: var(--surface-2);
   resize: vertical;
-  transition: border-color 0.2s;
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
 .journal textarea:focus,
 .sheet textarea:focus {
   outline: none;
   border-color: var(--text-2);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 22%, transparent);
 }
 .saved {
   position: absolute;
@@ -1504,7 +1534,7 @@ dialog {
   background: var(--surface-2);
 }
 .seg button {
-  min-height: 40px;
+  min-height: 44px;
   border-radius: 10px;
   font-size: 14px;
   font-weight: 600;
@@ -2664,10 +2694,25 @@ dialog {
   gap: 4px;
 }
 .install-btn {
+  position: relative;
   min-height: 36px;
   padding: 0 12px 0 8px;
   font-size: 13.5px;
   border: 1px solid var(--line-2);
+}
+/* Zone de toucher agrandie (44 px) sans changer le dessin. */
+.install-btn::after,
+.switch.sm::after,
+.day-pill::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+.switch.sm::after {
+  inset: -10px -6px;
+}
+.day-pill::after {
+  inset: -5px;
 }
 .install-btn[hidden] {
   display: none;
@@ -2788,8 +2833,17 @@ dialog {
   grid-auto-rows: minmax(0, 1fr);
   gap: 10px;
   /* Plancher de 300 px : en paysage sur téléphone, la page défile plutôt que d'écraser la grille. */
-  max-width: min(100%, clamp(300px, calc(100dvh - 270px), 560px));
+  max-width: min(100%, clamp(300px, calc(100dvh - 330px), 560px));
   margin: 4px auto 0;
+}
+/* Mode Modifier au niveau des piliers : un pointillé dit que toucher une case l'ouvre pour l'écrire. */
+.lvl-pillars.editing .ptile::after {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border: 1.5px dashed color-mix(in srgb, var(--text) 30%, transparent);
+  border-radius: inherit;
+  pointer-events: none;
 }
 .ptile {
   position: relative;
@@ -2905,6 +2959,10 @@ dialog {
     animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
   }
+  /* L'indicateur d'attente garde sa pulsation douce, seule animation permise. */
+  .logo.loop:not(.slow) {
+    animation-duration: 1.4s !important;
+  }
 }
 
 /* ---------- Création guidée ---------- */
@@ -2995,7 +3053,7 @@ dialog {
   border: 1px solid var(--line-2);
   background: var(--surface-2);
   resize: none;
-  transition: border-color 0.2s;
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
 .setup input[type='date'] {
   color-scheme: dark;
@@ -3008,6 +3066,7 @@ dialog {
 .setup input:focus {
   outline: none;
   border-color: var(--text-2);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 22%, transparent);
 }
 .su-ex {
   display: flex;
@@ -3152,11 +3211,12 @@ dialog {
   border: 1px solid var(--line-2);
   background: var(--surface-2);
   resize: none;
-  transition: border-color 0.2s;
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
 .cmp textarea:focus {
   outline: none;
   border-color: var(--text-2);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 22%, transparent);
 }
 .cmp-h {
   position: absolute;
@@ -3208,6 +3268,7 @@ dialog {
   flex-wrap: wrap;
 }
 .day-pill {
+  position: relative;
   width: 34px;
   height: 34px;
   border-radius: 50%;

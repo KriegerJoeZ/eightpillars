@@ -2,7 +2,7 @@
 // Changer CACHE quand la liste des fichiers change.
 // Les tableaux (art/) vont dans un cache à part, ART_CACHE : une image n'y entre qu'une fois tirée
 // (l'appli la demande à ce moment-là) ; seule l'image de la présentation est mise en cache d'office.
-const CACHE = 'eight-pillars-v23';
+const CACHE = 'eight-pillars-v24';
 // Changer le numéro si des fichiers de art/ sont remplacés (l'appli remet alors en cache ceux qui sont tirés).
 const ART_CACHE = 'eight-pillars-art-1';
 const TOUR_ART = 'art/hokusai-wave.webp';
@@ -72,7 +72,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin) return;
   // Tableaux : fichiers qui ne changent pas, servis depuis le cache s'ils y sont.
-  if (/\/art\/[^/]+\.webp$/.test(url.pathname)) {
+  if (/\/art\/(thumbs\/)?[^/]+\.webp$/.test(url.pathname)) {
     e.respondWith(
       caches.open(ART_CACHE).then((c) =>
         c.match(req, { ignoreSearch: true }).then(

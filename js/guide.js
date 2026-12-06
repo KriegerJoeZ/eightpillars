@@ -80,7 +80,19 @@ const G = {
 const L = () => G[getLang()] || G.en;
 export const guideGoal = () => L().goal;
 export const guideQ = (p) => L().q[p];
-export const guideEx = (p, a) => L().ex[p][a];
+// Exemple d'une case d'action vide. Pilier sans nom : exemple de sa place. Pilier nommé :
+// exemple du thème reconnu dans son nom, sinon un exemple neutre (jamais « Lire 20 pages »
+// sous « Endurance »).
+const NX = {
+  en: ['10 minutes on it', 'One small step', 'Note one win', 'Ask for advice', 'Prepare tomorrow', 'Reread my goal', 'One practice session', 'Evening check-in'],
+  fr: ['10 minutes dessus', 'Une petite étape', 'Noter un progrès', 'Demander un conseil', 'Préparer demain', 'Relire mon objectif', 'Une séance de pratique', 'Faire le point le soir'],
+  es: ['10 minutos en ello', 'Un pequeño paso', 'Anotar un avance', 'Pedir un consejo', 'Preparar mañana', 'Releer mi objetivo', 'Una sesión de práctica', 'Balance de la tarde'],
+};
+export function guideEx(p, a, name = '') {
+  if (!name.trim()) return L().ex[p][a];
+  const th = themeOf(name, -1);
+  return th < 0 ? (NX[getLang()] || NX.en)[a] : L().ex[th][a];
+}
 
 // --- Consignes qui défilent dans la zone d'écriture (création guidée et Grille) ---
 // Des idées de piliers, et pour chaque thème des actions courtes au format « Quand…, je… ».

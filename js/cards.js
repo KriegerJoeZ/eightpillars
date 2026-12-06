@@ -256,7 +256,9 @@ export function pieceState(data, p, a, today = todayStr()) {
 
 // Morceau i (0…8, ordre de lecture) d'une image, cadrée en carré au centre :
 // taille et position de fond en pourcentages, pour une boîte de n'importe quelle taille.
-export function pieceBg(art, i) {
+// Miniature d'un tableau (240 px, art/thumbs/) : assez pour un aperçu de morceau de 26 px.
+export const thumbOf = (art) => art.file.replace('art/', 'art/thumbs/');
+export function pieceBg(art, i, small = false) {
   const r = art.w / art.h;
   const sx = 3 * Math.max(r, 1);
   const sy = 3 * Math.max(1 / r, 1);
@@ -264,7 +266,7 @@ export function pieceBg(art, i) {
   const y0 = (sy - 3) / 2 + Math.floor(i / 3);
   const px = sx > 1 ? (x0 / (sx - 1)) * 100 : 0;
   const py = sy > 1 ? (y0 / (sy - 1)) * 100 : 0;
-  return `background-image:url(${art.file});background-size:${(sx * 100).toFixed(2)}% ${(sy * 100).toFixed(2)}%;background-position:${px.toFixed(2)}% ${py.toFixed(2)}%`;
+  return `background-image:url(${small ? thumbOf(art) : art.file});background-size:${(sx * 100).toFixed(2)}% ${(sy * 100).toFixed(2)}%;background-position:${px.toFixed(2)}% ${py.toFixed(2)}%`;
 }
 
 // Garde-fou de lisibilité pour le texte texturé : luminosité à appliquer selon le thème.

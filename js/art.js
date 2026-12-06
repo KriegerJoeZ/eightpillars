@@ -1,6 +1,6 @@
 // Affichage des tableaux : morceaux flous ou nets, texte texturé, cartes, carte gagnée.
 import { ART_TEXT } from './art-text.js';
-import { pieceBg, texGuard, pieceState, artOf, cellOf, CENTER } from './cards.js';
+import { pieceBg, texGuard, pieceState, artOf, cellOf, CENTER, thumbOf } from './cards.js';
 import { t, getLang, fmtDate } from './i18n.js';
 import { esc } from './util.js';
 import { logo } from './icons.js';
@@ -43,12 +43,12 @@ export function pieceVars(st) {
 }
 
 // Morceau d'une action (p, a) : fond découpé + état de la semaine. Renvoie '' si pas d'image.
-export function piece(data, p, a, cls = 'pz') {
+export function piece(data, p, a, cls = 'pz', small = false) {
   const q = data.cards && data.cards.pillars[p];
   const art = q && artOf(q.img);
   if (!art) return '';
   const st = pieceState(data, p, a);
-  return `<span class="${cls}${st.won ? ' won' : ''}" style="${pieceBg(art, cellOf(a))};${pieceVars(st)}" aria-hidden="true"></span>`;
+  return `<span class="${cls}${st.won ? ' won' : ''}" style="${pieceBg(art, cellOf(a), small)};${pieceVars(st)}" aria-hidden="true"></span>`;
 }
 
 // Style du nom d'une action texturé par son morceau (background-clip:text) + garde-fou de lisibilité.
@@ -91,7 +91,9 @@ export function cardHTML(art, { at = null, big = false } = {}) {
 // Les images ne sont mises en cache qu'une fois tirées (ou gagnées).
 export function prefetchArt(ids) {
   if (!('caches' in window) || !/^https?:$/.test(location.protocol)) return;
-  const urls = [...new Set(ids)].map((id) => artOf(id)).filter(Boolean).map((a) => new URL(a.file, location.href).href);
+  const arts = [...new Set(ids)].map((id) => artOf(id)).filter(Boolean);
+  // Miniatures d'abord (aperçus d'Aujourd'hui), puis les tableaux entiers pour l'usage hors ligne.
+  const urls = [...arts.map(thumbOf), ...arts.map((a) => a.file)].map((f) => new URL(f, location.href).href);
   caches
     .open(ART_CACHE)
     .then((c) =>
@@ -197,7 +199,7 @@ function sampleArt(art) {
       }
     };
     img.onerror = () => res(null);
-    img.src = art.file;
+    img.src = thumbOf(art); // deux teintes moyennes : la miniature suffit
   });
   sampling.set(art.id, pr);
   return pr;

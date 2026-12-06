@@ -68,6 +68,7 @@ let glyphs = null; // pour chaque caractère : ses pixels (x, y, opacité)
 let th = THEMES.dark;
 let W = 0;
 let H = 0;
+let dim = 1; // atténuation de la trame selon la largeur (setup)
 let dpr = 1;
 let cols = 0;
 let rows = 0;
@@ -95,6 +96,8 @@ function setup() {
   th = THEMES[document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'];
   W = cv.clientWidth || innerWidth;
   H = cv.clientHeight || innerHeight;
+  // Sur grand écran la trame couvre beaucoup plus de surface : on l'estompe pour qu'elle reste un fond.
+  dim = W > 1024 ? 0.6 : W > 700 ? 0.8 : 1;
   // Au plus 2,4 millions de pixels : sur les très grands écrans, la trame est un peu moins fine.
   // Plafond 1,5 : c'est une texture estompée, plus de finesse ne se voit pas et coûte cher.
   dpr = Math.min(1.5, window.devicePixelRatio || 1, Math.sqrt(2.4e6 / (W * H)));
@@ -233,7 +236,7 @@ function render(out, m, t, live) {
       let g = Math.floor(n * SET.length);
       if (g <= 0) continue;
       if (g >= SET.length) g = SET.length - 1;
-      const alpha = Math.min(1, th.a0 + n * th.a1) * (1 - 0.92 * mk);
+      const alpha = Math.min(1, th.a0 + n * th.a1) * (1 - 0.92 * mk) * dim;
       const px = Math.round(c * CW * dpr);
       const off = glyphs[g];
       for (let j = 0; j < off.length; j += 3) {

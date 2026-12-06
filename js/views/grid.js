@@ -77,7 +77,7 @@ function adder(d, b) {
   if (!P.name.trim())
     return `<section class="g-add" aria-labelledby="g-add-t"><p id="g-add-t" class="su-lead">${rich(t('gr.pillarL'))}</p>
       ${composeHTML({ id: 'g-px', max: 80, value: ui.draft.t, label: t('gr.pillarL').replace(/\*/g, '') })}
-      <div class="g-add-row"><span></span><button type="button" class="btn primary" data-k="g-addp">${icon('plus')}${t('su.add')}</button></div></section>`;
+      <div class="g-add-row"><span></span><button type="button" class="btn primary" data-k="g-addp">${icon('plus')}${t('grid.addPillar')}</button></div></section>`;
   const n = P.actions.filter((x) => x.t.trim()).length;
   if (n >= 8) return '';
   const L = t('days.letters');
@@ -88,7 +88,7 @@ function adder(d, b) {
   const nm = P.name.trim().replace(/\*/g, '');
   return `<section class="g-add" aria-labelledby="g-add-t"><p id="g-add-t" class="su-lead">${rich(t('gr.actL', nm))}</p>
     ${composeHTML({ id: 'g-ax', max: 160, value: ui.draft.t, label: t('gr.actL', nm).replace(/\*/g, '') })}
-    <div class="g-add-row"><div class="g-days" role="group" aria-label="${esc(t('ed.days'))}">${pills}</div><button type="button" class="btn primary" data-k="g-adda">${icon('plus')}${t('su.add')}</button></div></section>`;
+    <div class="g-add-row"><div class="g-days" role="group" aria-label="${esc(t('ed.days'))}">${pills}</div><button type="button" class="btn primary" data-k="g-adda">${icon('plus')}${t('grid.addAction')}</button></div></section>`;
 }
 function mountAdder(root, d) {
   const box = root.querySelector('.g-add');
@@ -154,7 +154,7 @@ function cell(d, b, c, cx) {
   const x = g.pillars[p].actions[a];
   const tx = x.t.trim();
   if (!tx)
-    return `<button class="cell action empty" data-k="action" data-p="${p}" data-a="${a}" aria-label="${esc(t('grid.addTo', g.pillars[p].name.trim() || t('grid.pillar', p + 1)))}"><span class="tx ex">${esc(guideEx(p, a))}</span></button>`;
+    return `<button class="cell action empty" data-k="action" data-p="${p}" data-a="${a}" aria-label="${esc(t('grid.addTo', g.pillars[p].name.trim() || t('grid.pillar', p + 1)))}"><span class="tx ex">${esc(guideEx(p, a, g.pillars[p].name))}</span></button>`;
   const id = idOf(p, a);
   const done = cx.done.has(id);
   const pz = piece(d, p, a);
@@ -210,7 +210,7 @@ export function renderGrid(root) {
     const add = ui.mode === 'edit' ? adder(d, ui.zoom) : '';
     const P = d.grid.pillars[POS.indexOf(ui.zoom)];
     const none = !P.actions.some((x) => x.t.trim());
-    root.innerHTML = `<div class="grid-view zoomed${add ? ' editing' : ''}${heatCls}">
+    root.innerHTML = `<h1 class="vh">${t('tab.grid')}</h1><div class="grid-view zoomed${add ? ' editing' : ''}${heatCls}">
       ${bar(lvlBtn('unzoom', 'left', t('grid.pillars')))}
       <div class="zoom-row"><button class="icon-btn" data-k="step" data-d="-1" aria-label="${t('grid.prevBlock')}">${icon('left')}</button>${modeSwitch(none)}<button class="icon-btn" data-k="step" data-d="1" aria-label="${t('grid.nextBlock')}">${icon('right')}</button></div>
       <div class="zoom-grid">${block(d, ui.zoom, cx)}</div>${add}</div>`;
@@ -219,15 +219,17 @@ export function renderGrid(root) {
     return;
   }
   if (ui.level === 'all') {
-    root.innerHTML = `<div class="grid-view lvl-all${heatCls}">
+    root.innerHTML = `<h1 class="vh">${t('tab.grid')}</h1><div class="grid-view lvl-all${heatCls}">
       ${bar(lvlBtn('to-pillars', 'pillars', t('grid.pillars')))}
       <div class="zoom-row">${modeSwitch()}</div>
       <div class="all-scroll"><div class="mandala">${Array.from({ length: 9 }, (_, b) => block(d, b, cx)).join('')}</div></div></div>`;
     popChanges(root, d);
     return;
   }
-  root.innerHTML = `<div class="grid-view lvl-pillars${heatCls}">
+  // En mode Modifier, toucher un pilier ou l'objectif ouvre son éditeur au lieu d'entrer dedans.
+  root.innerHTML = `<h1 class="vh">${t('tab.grid')}</h1><div class="grid-view lvl-pillars${heatCls}${ui.mode === 'edit' ? ' editing' : ''}">
     ${bar(lvlBtn('to-all', 'grid', t('grid.whole')))}
+    <div class="zoom-row">${modeSwitch()}</div>
     <div class="ptiles">${Array.from({ length: 9 }, (_, b) => tile(d, b, cx)).join('')}</div></div>`;
   popChanges(root, d);
 }
@@ -454,7 +456,10 @@ export function bindGrid(root, { rerender }) {
       if (ui.mode === 'check') tap(root, btn, e);
       else edit(btn);
     } else if (k === 'goal-tile') edit(btn);
-    else if (k === 'zoom') nav.open(+btn.dataset.b, btn);
+    else if (k === 'zoom') {
+      if (ui.mode === 'edit' && ui.level !== 'block') edit(btn);
+      else nav.open(+btn.dataset.b, btn);
+    }
     else if (k === 'unzoom') nav.close();
     else if (k === 'g-adda' || k === 'g-addp') addFromGrid(root);
     else if (k === 'g-day') {

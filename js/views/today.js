@@ -257,7 +257,7 @@ function thumb(d, p, a) {
   const st = pieceState(d, p, a);
   if (!st) return '';
   const tip = st.won ? t('pc.won') : st.idle ? t('pc.idle') : t('pc.label', st.k, st.n);
-  return `<span class="pzw" title="${esc(tip)}">${piece(d, p, a, 'pz')}<span class="vh">${esc(tip)}</span></span>`;
+  return `<span class="pzw" title="${esc(tip)}">${piece(d, p, a, 'pz', true)}<span class="vh">${esc(tip)}</span></span>`;
 }
 
 // Note du jour : un simple bouton, qui déroule le champ de texte (ouvert d'office s'il y a déjà une note).
