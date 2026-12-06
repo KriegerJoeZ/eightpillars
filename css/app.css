@@ -795,16 +795,51 @@ p {
 .task.on .task-t {
   color: var(--text-2);
 }
+/* Le +1 / −1 de chaque action : présent mais discret. */
 .pts {
   flex: none;
-  min-width: 2.4em;
+  min-width: 1.9em;
   text-align: right;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--mute);
+  opacity: 0.45;
+  transition: color 0.3s, opacity 0.3s;
 }
 .task.on .pts {
   color: var(--ok);
+  opacity: 0.8;
+}
+/* Nom d'action teinté par son morceau : deux couleurs du tableau en dégradé doux. */
+@property --t1 {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: transparent;
+}
+@property --t2 {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: transparent;
+}
+.task .task-t.tn,
+.task.on .task-t.tn {
+  background: linear-gradient(90deg, var(--t1), var(--t2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  transition: --t1 0.7s var(--ease), --t2 0.7s var(--ease);
+}
+/* Aperçu du morceau, à droite du nom. */
+.pzw {
+  flex: none;
+  position: relative;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--surface-3);
+  opacity: 0.9;
+  --bmax: 3px;
 }
 .journal {
   padding: 16px 18px;

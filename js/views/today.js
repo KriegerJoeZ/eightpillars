@@ -5,6 +5,8 @@ import { t, fmtDate } from '../i18n.js';
 import { esc, todayStr, shiftDay, debounce, reducedMotion } from '../util.js';
 import { icon } from '../icons.js';
 import { toggleRules } from './collection.js';
+import { piece, pieceVars, tintAttrs, paintTints, setTintLevel } from '../art.js';
+import { pieceState } from '../cards.js';
 
 const ui = { date: todayStr(), forget: null, note: null };
 export const resetToday = () => {
@@ -196,8 +198,9 @@ export function renderToday(root) {
         .map((id) => {
           const on = dn.has(id);
           const lb = p.actions[actionOf(id)].t.trim() || t('today.removed');
+          const a = actionOf(id);
           return `<button class="task${on ? ' on' : ''}" data-k="tg" data-id="${id}" aria-pressed="${on}">
-            <span class="box" aria-hidden="true">${icon('check')}</span><span class="task-t">${esc(lb)}</span></button>`;
+            <span class="box" aria-hidden="true">${icon('check')}</span><span class="task-t"${tintAttrs(d, i, a)}>${esc(lb)}</span>${thumb(d, i, a)}<span class="pts num" aria-hidden="true">${on ? '+1' : '−1'}</span></button>`;
         })
         .join('');
       return `<section class="card group"><h3 class="group-h">${esc(pname(g, i))}</h3><div class="group-l">${rows}</div></section>`;
@@ -219,6 +222,15 @@ export function renderToday(root) {
       <div class="a-journal">${journal(v, date)}<div class="day-foot">${ui.note === date || (v.rec && v.rec.note) ? '' : `<button class="btn ghost note-btn" data-k="note-open">${icon('note')}<span>${t('today.addNote')}</span></button>`}<div id="day-status">${status(d)}</div></div></div>
     </div>
   </div>`;
+  paintTints(root);
+}
+
+// Aperçu du morceau de tableau que l'action dévoile (flou au début, net une fois gagné).
+function thumb(d, p, a) {
+  const st = pieceState(d, p, a);
+  if (!st) return '';
+  const tip = st.won ? t('pc.won') : st.idle ? t('pc.idle') : t('pc.label', st.k, st.n);
+  return `<span class="pzw" title="${esc(tip)}">${piece(d, p, a, 'pz')}<span class="vh">${esc(tip)}</span></span>`;
 }
 
 // Note du jour : un simple bouton, qui déroule le champ de texte (ouvert d'office s'il y a déjà une note).
@@ -268,7 +280,24 @@ function toggle(root, b, at) {
   const on = !b.classList.contains('on');
   b.classList.toggle('on', on);
   b.setAttribute('aria-pressed', String(on));
-  animateSlices(root, store.data());
+  b.querySelector('.pts').textContent = on ? '+1' : '−1';
+  // Le morceau devient plus net (ou se brouille de nouveau) et la teinte du nom suit, en douceur.
+  const d = store.data();
+  const p = pillarOf(b.dataset.id);
+  const a = actionOf(b.dataset.id);
+  const st = pieceState(d, p, a);
+  const pz = b.querySelector('.pz');
+  if (pz && st) {
+    pz.style.cssText = pz.style.cssText.replace(/--[bsl]:[^;]*;?/g, '') + ';' + pieceVars(st);
+    pz.classList.toggle('won', !!st.won);
+    const tip = st.won ? t('pc.won') : st.idle ? t('pc.idle') : t('pc.label', st.k, st.n);
+    pz.parentElement.title = tip;
+    pz.parentElement.querySelector('.vh').textContent = tip;
+  }
+  const tt = b.querySelector('.task-t');
+  setTintLevel(tt, d, p, a);
+  paintTints(b);
+  animateSlices(root, d);
   repaintScore();
 }
 

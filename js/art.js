@@ -141,3 +141,114 @@ export function showCardWon(ev, data, { onSee } = {}) {
   if (!wonDlg.open) wonDlg.showModal();
   wonDlg.querySelector('[data-k="won-ok"]').focus({ preventScroll: true });
 }
+
+// --- Teinte des noms d'action ---
+// Chaque nom prend deux couleurs de son morceau (moyenne de la moitié gauche, puis de la moitié
+// droite) en dégradé doux, ramenées à une clarté lisible sur le fond et d'autant plus vives que
+// le morceau avance. Calculées une fois par tableau, gardées dans le stockage local.
+const TINT_KEY = 'eight-pillars:tint:v1';
+let tints;
+try {
+  tints = JSON.parse(localStorage.getItem(TINT_KEY)) || {};
+} catch {
+  tints = {};
+}
+const sampling = new Map();
+function sampleArt(art) {
+  if (tints[art.id]) return Promise.resolve(tints[art.id]);
+  if (sampling.has(art.id)) return sampling.get(art.id);
+  const pr = new Promise((res) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const W = img.naturalWidth;
+        const H = img.naturalHeight;
+        const s = Math.min(W, H);
+        const c = s / 3;
+        const cv = document.createElement('canvas');
+        cv.width = 72;
+        cv.height = 8;
+        const g = cv.getContext('2d', { willReadFrequently: true });
+        for (let i = 0; i < 9; i++) g.drawImage(img, (W - s) / 2 + (i % 3) * c, (H - s) / 2 + Math.floor(i / 3) * c, c, c, i * 8, 0, 8, 8);
+        const px = g.getImageData(0, 0, 72, 8).data;
+        const out = [];
+        for (let i = 0; i < 9; i++) {
+          const half = (x0) => {
+            const m = [0, 0, 0];
+            for (let y = 0; y < 8; y++)
+              for (let x = x0; x < x0 + 4; x++) {
+                const o = (y * 72 + i * 8 + x) * 4;
+                m[0] += px[o];
+                m[1] += px[o + 1];
+                m[2] += px[o + 2];
+              }
+            return m.map((v) => Math.round(v / 32));
+          };
+          out.push([half(0), half(4)]);
+        }
+        tints[art.id] = out;
+        try {
+          localStorage.setItem(TINT_KEY, JSON.stringify(tints));
+        } catch {}
+        res(out);
+      } catch {
+        res(null);
+      }
+    };
+    img.onerror = () => res(null);
+    img.src = art.file;
+  });
+  sampling.set(art.id, pr);
+  return pr;
+}
+// Couleur RVB → HSL ramenée à une clarté lisible (thème sombre : clair ; thème clair : foncé).
+function readable([r, g, b], level) {
+  r /= 255;
+  g /= 255;
+  b /= 255;
+  const mx = Math.max(r, g, b);
+  const mn = Math.min(r, g, b);
+  let h = 0;
+  let s = 0;
+  let l = (mx + mn) / 2;
+  if (mx !== mn) {
+    const d = mx - mn;
+    s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+    h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h *= 60;
+  }
+  const light = document.documentElement.dataset.theme === 'light';
+  s = Math.min(0.7, s * 1.25) * (0.3 + 0.7 * level);
+  l = light ? Math.min(0.4, Math.max(0.24, l)) : Math.min(0.84, Math.max(0.7, l));
+  return `hsl(${h.toFixed(0)} ${(s * 100).toFixed(0)}% ${(l * 100).toFixed(0)}%)`;
+}
+// Niveau 0…1 d'un morceau pour la teinte (gagné : 1, rien de prévu : 0).
+const tintLevel = (st) => (!st ? 0 : st.won ? 1 : st.idle ? 0 : 0.25 + 0.75 * st.level);
+
+// Attributs à poser sur le nom d'une action ; la couleur arrive avec paintTints.
+export function tintAttrs(data, p, a) {
+  const q = data.cards && data.cards.pillars[p];
+  const art = q && artOf(q.img);
+  if (!art) return '';
+  const lv = tintLevel(pieceState(data, p, a)).toFixed(2);
+  const tc = tints[art.id];
+  const st = tc ? ` style="--t1:${readable(tc[cellOf(a)][0], +lv)};--t2:${readable(tc[cellOf(a)][1], +lv)}"` : '';
+  return ` data-tn="${art.id}" data-cell="${cellOf(a)}" data-lv="${lv}"${st}`;
+}
+// Colore (ou recolore) les noms d'action présents sous root.
+export function paintTints(root) {
+  root.querySelectorAll('[data-tn]').forEach((el) => {
+    const art = artOf(el.dataset.tn);
+    if (!art) return;
+    sampleArt(art).then((tc) => {
+      if (!tc) return;
+      const c = tc[+el.dataset.cell];
+      el.style.setProperty('--t1', readable(c[0], +el.dataset.lv));
+      el.style.setProperty('--t2', readable(c[1], +el.dataset.lv));
+      el.classList.add('tn');
+    });
+  });
+}
+export function setTintLevel(el, data, p, a) {
+  if (el && el.dataset.tn) el.dataset.lv = tintLevel(pieceState(data, p, a)).toFixed(2);
+}
