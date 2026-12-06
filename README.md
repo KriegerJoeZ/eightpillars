@@ -4,16 +4,20 @@ Un objectif, huit piliers, soixante-quatre actions quotidiennes. Une application
 
 *One goal, eight pillars, sixty-four daily actions. Free, private, offline.*
 
+**Essayer : https://kriegerjoez.github.io/eightpillars/** — sur Chrome ou Edge, bouton « Installer » ; sur iPhone, Safari puis Partager → « Sur l'écran d'accueil ».
+
+<img src="screenshots/narrow-today.jpg" alt="L'onglet Aujourd'hui : la roue des huit piliers et les actions du jour, chacune avec l'aperçu de son morceau de tableau" width="300">
+
 ## Le principe
 
 - Une grille de 9 × 9 : l'objectif au centre, 8 piliers autour, 8 actions par pilier.
 - Chaque action a ses jours prévus. Un jour prévu : faite, +1 ; manquée, −1.
 - Une journée entre dans la courbe dès qu'on coche une action, qu'on écrit au journal ou qu'on la valide.
-- Onglets : **Aujourd'hui** (score du jour, actions à cocher, journal), **Grille**, **Progrès** (score total, réalisation, série, courbe, piliers).
-- La Grille a trois niveaux de zoom : les **piliers** (l'objectif et les 8 piliers, avec un reflet métallique sous le doigt ou la souris), un **bloc** ouvert (un pilier et ses 8 actions) et la **grille entière** (les 64 actions). On passe de l'un à l'autre en touchant un pilier, avec les boutons du haut, par un pincement ou avec Ctrl + molette ; chaque passage donne l'impression de zoomer.
-- Dans un bloc ou la grille entière, deux modes. **Cocher** (par défaut) : toucher une action prévue aujourd'hui la valide, comme dans Aujourd'hui. **Modifier** : toucher une case ouvre l'éditeur. Un appui long ouvre l'éditeur dans les deux modes.
-- L'interrupteur **Réussite** colore chaque case du rouge au vert selon son taux de réalisation sur 30 jours, avec le pourcentage écrit dessus.
-- Une grille vide affiche des consignes en gris (objectif de l'année, une question par pilier, un exemple par action, dans `js/guide.js`) ; elles ne sont jamais enregistrées.
+- Onglets : **Aujourd'hui** (roue des 8 piliers qui se remplit à chaque coche, actions du jour rangées sous leur pilier avec l'aperçu de leur morceau et un +1 / −1 discret, note du jour), **Grille**, **Progrès** (score total, réalisation, série, courbe, piliers, accès à la collection).
+- La Grille a trois niveaux de zoom : les **piliers** (l'objectif et les 8 piliers), un **bloc** ouvert (un pilier et ses 8 actions) et la **grille entière** (les 64 actions). On passe de l'un à l'autre en touchant un pilier, avec les boutons du haut, par un pincement ou avec Ctrl + molette ; chaque passage donne l'impression de zoomer.
+- À chaque niveau, deux modes. **Cocher** (par défaut) : toucher une action prévue aujourd'hui la valide, comme dans Aujourd'hui. **Modifier** : toucher une case (ou un pilier) ouvre l'éditeur. Un appui long ouvre l'éditeur dans les deux modes.
+- L'interrupteur **Couleurs de réussite** colore chaque case du rouge au vert selon son taux de réalisation sur 30 jours, avec le pourcentage écrit dessus.
+- Une grille vide affiche des consignes en gris (objectif de l'année, une question par pilier, un exemple par action tiré du thème du pilier ou neutre, dans `js/guide.js`) ; elles ne sont jamais enregistrées.
 - Présentation au premier lancement avec Paul, étudiant qui veut finir major de sa promo ; relançable depuis l'aide.
 - Anglais, français, espagnol ; thème sombre par défaut, clair en option.
 - Export et import d'une sauvegarde JSON : grille, journées, cartes, morceaux et clics (accepte aussi l'ancien format `{grid, days}` ; les cartes démarrent alors à zéro).
@@ -22,7 +26,7 @@ Inspiré de la méthode Harada (Open Window 64). Non affilié au Harada Educatio
 
 ## Les tableaux et la collection
 
-Chaque pilier dévoile un tableau du domaine public, découpé en 3 × 3. Les 8 cases d'action portent chacune un morceau ; la case du pilier porte le 9e, révélé quand les 8 autres sont gagnés. Le nom de chaque action prend la texture de son morceau. L'interface reste graphite : toute la couleur vient des tableaux.
+Chaque pilier dévoile un tableau du domaine public, découpé en 3 × 3. Les 8 cases d'action portent chacune un morceau ; la case du pilier porte le 9e, révélé quand les 8 autres sont gagnés. Dans Aujourd'hui, le nom de chaque action prend deux couleurs de son morceau, en dégradé ramené à une clarté lisible. L'interface reste graphite : toute la couleur vient des tableaux.
 
 - **Semaine du lundi au dimanche.** Un morceau a autant d'étapes de flou que son action a de jours prévus dans la semaine. Chaque validation le rend plus net ; il n'est jamais net avant la dernière occurrence.
 - **Toutes les occurrences faites** : le morceau est gagné pour de bon. Sinon, il redevient flou la semaine suivante. Une action sans jour prévu ne fait rien gagner.
@@ -49,10 +53,11 @@ Répartition : 18 communes, 14 rares, 10 épiques, 6 légendaires. La page Créd
 - `tools/art/candidates.json` : liste des œuvres candidates
 - `tools/art/resolve.py` : recherche et vérification via les API
 - `tools/art/fetch.py` : téléchargement, recadrage, conversion WebP (1200 px, qualité 74), couleur dominante, luminance des morceaux (ffmpeg requis)
+- `art/thumbs/` : miniatures de 240 px (qualité 72) pour les aperçus d'Aujourd'hui et le calcul des teintes
 - `tools/art/percentiles.py` puis `tools/art/catalog.py` : écrivent `js/catalog.js`
 - `js/art-text.js` : titres et inscriptions en EN / FR / ES
 
-Les images ne sont mises en cache qu'une fois tirées (cache `eight-pillars-art-1`, nommé à la fois dans `sw.js` et `js/art.js` ; changer ce nom si une image est remplacée).
+Les images (et leurs miniatures) ne sont mises en cache qu'une fois tirées (cache `eight-pillars-art-1`, nommé à la fois dans `sw.js` et `js/art.js` ; changer ce nom si une image est remplacée).
 
 ### Clics
 
@@ -91,7 +96,7 @@ Pour essayer à une autre date, ajouter `?clock=AAAA-MM-JJ` à l'adresse (par ex
 
 ## Installation sur ordinateur
 
-Sur Chrome ou Edge, un bouton discret « Installer » apparaît en haut à droite quand le navigateur propose l'installation (événement `beforeinstallprompt`). Il reste caché si l'appli est déjà installée ou si le navigateur ne le permet pas. Le manifest (`manifest.webmanifest`) donne le nom, la description, les icônes, l'affichage en fenêtre et deux captures (`screenshots/`), qu'Edge et Chrome montrent dans la fenêtre d'installation.
+Sur Chrome ou Edge, un bouton discret « Installer » apparaît en haut à droite quand le navigateur propose l'installation (événement `beforeinstallprompt`). Sur iPhone et iPad, le même bouton affiche la marche à suivre dans Safari. Il reste caché si l'appli est déjà installée ou si le navigateur ne le permet pas. Les balises Open Graph de `index.html` et l'image `og.jpg` donnent l'aperçu du lien partagé. Le manifest (`manifest.webmanifest`) donne le nom, la description, les icônes, l'affichage en fenêtre et deux captures (`screenshots/`), qu'Edge et Chrome montrent dans la fenêtre d'installation.
 
 Tous les chemins sont relatifs : l'appli fonctionne aussi dans un sous-dossier, par exemple `https://<compte>.github.io/eightpillars/`. Vérifié en local en servant le dossier sous `/eightpillars/` : service worker actif avec la portée `/eightpillars/`, appli utilisable hors ligne.
 
