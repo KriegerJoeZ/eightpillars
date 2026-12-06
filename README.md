@@ -24,6 +24,8 @@ Un objectif, huit piliers, soixante-quatre actions quotidiennes. Une application
 
 Inspiré de la méthode Harada (Open Window 64). Non affilié au Harada Education Institute.
 
+© 2026 KriegerJoeZ. Tous droits réservés : le code est public pour être lu, pas pour être réutilisé. Les tableaux sont dans le domaine public (voir plus bas).
+
 ## Les tableaux et la collection
 
 Chaque pilier dévoile un tableau du domaine public, découpé en 3 × 3. Les 8 cases d'action portent chacune un morceau ; la case du pilier porte le 9e, révélé quand les 8 autres sont gagnés. Dans Aujourd'hui, le nom de chaque action prend deux couleurs de son morceau, en dégradé ramené à une clarté lisible. L'interface reste graphite : toute la couleur vient des tableaux.

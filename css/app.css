@@ -3111,7 +3111,7 @@ dialog {
 .su-uw small {
   font-size: 12px;
   font-weight: 600;
-  color: #e5484d;
+  color: var(--mute);
   text-align: center;
 }
 .su-pw {

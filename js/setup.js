@@ -245,7 +245,7 @@ function body(g) {
 function nav() {
   if (step === 0)
     // « Je ne sais pas encore quoi viser » : visible mais pas encore branché (un toucher ne fait rien).
-    return `<div class="su-uw"><button class="btn primary su-unsure-b" type="button" aria-disabled="true" aria-describedby="su-wip">${t('su.unsure')}</button><small id="su-wip">Work in progress</small></div>
+    return `<div class="su-uw"><button class="btn primary su-unsure-b" type="button" aria-disabled="true" aria-describedby="su-wip">${t('su.unsure')}</button><small id="su-wip">${t('su.soon')}</small></div>
       <button class="btn primary" data-k="next">${t('su.next')}${icon('right')}</button>`;
   const back = `<button class="btn ghost" data-k="back">${t('su.back')}</button>`;
   if (step === STEPS - 1) return `${back}<button class="btn primary" data-k="done">${t('su.continue')}${icon('right')}</button>`;

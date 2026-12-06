@@ -204,6 +204,11 @@ function status(d) {
   return `<div class="status${on ? ' ok' : ''}"><span id="count-l"${on ? '' : ' class="muted"'}>${t(on ? 'today.counted' : 'today.notCounted')}</span><button class="switch" role="switch" aria-checked="${on}" aria-labelledby="count-l" data-k="count"><i></i></button></div>`;
 }
 
+// Le −1 d'une action non cochée ne s'affiche qu'à partir de 18 h, ou pour un jour passé :
+// le matin, la liste ne reproche rien (décision du créateur, 2026-12-06).
+const EVENING = 18;
+const ptsText = (on, date) => (on ? '+1' : date < todayStr() || new Date().getHours() >= EVENING ? '−1' : '');
+
 export function renderToday(root) {
   const d = store.data();
   const g = d.grid;
@@ -226,7 +231,7 @@ export function renderToday(root) {
           const lb = p.actions[actionOf(id)].t.trim() || t('today.removed');
           const a = actionOf(id);
           return `<button class="task${on ? ' on' : ''}" data-k="tg" data-id="${id}" aria-pressed="${on}">
-            <span class="box" aria-hidden="true">${icon('check')}</span><span class="task-t"${tintAttrs(d, i, a)}>${esc(lb)}</span>${thumb(d, i, a)}<span class="pts num" aria-hidden="true">${on ? '+1' : '−1'}</span></button>`;
+            <span class="box" aria-hidden="true">${icon('check')}</span><span class="task-t"${tintAttrs(d, i, a)}>${esc(lb)}</span>${thumb(d, i, a)}<span class="pts num" aria-hidden="true">${ptsText(on, date)}</span></button>`;
         })
         .join('');
       return `<section class="card group"><h3 class="group-h">${esc(pname(g, i))}</h3><div class="group-l">${rows}</div></section>`;
@@ -307,7 +312,7 @@ function toggle(root, b, at) {
   const on = !b.classList.contains('on');
   b.classList.toggle('on', on);
   b.setAttribute('aria-pressed', String(on));
-  b.querySelector('.pts').textContent = on ? '+1' : '−1';
+  b.querySelector('.pts').textContent = ptsText(on, ui.date);
   // Le morceau devient plus net (ou se brouille de nouveau) et la teinte du nom suit, en douceur.
   const d = store.data();
   const p = pillarOf(b.dataset.id);
