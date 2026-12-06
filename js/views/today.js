@@ -79,12 +79,38 @@ function wedge(a0, a1, R) {
 const fillR = (f) => R1 * f;
 // Forme du remplissage (sert aussi à découper le nom foncé).
 const clipD = (a0, a1, f) => (f > 0 ? wedge(a0, a1, fillR(f)) : 'M0 0Z');
-const RL = R1 * 0.56; // rayon où s'écrit le nom : vers le centre
-// Nom court : le nom entier s'il est court, sinon son premier mot (coupé au besoin).
+const RL = R1 * 0.6; // rayon où s'écrit le nom : vers le centre
+// Nom court : le nom entier s'il est court, sinon son premier mot (ajusté ensuite à la place réelle).
 function short(name) {
   if (name.length <= 12) return name;
-  const w = name.split(/\s+/)[0];
-  return w.length <= 12 ? w : w.slice(0, 11) + '…';
+  return name.split(/\s+/)[0];
+}
+// Chaque nom doit tenir dans la largeur de son quartier : on réduit un peu la taille, puis on
+// coupe avec « … » s'il le faut. Mesuré après affichage (la police réelle compte).
+const FS = 10.5;
+const FS_MIN = 8.5;
+function fitLabels(svg, n) {
+  if (!svg) return;
+  const step = (2 * Math.PI) / Math.max(1, n);
+  const maxW = Math.min(150, 2 * RL * Math.sin(Math.min(step, Math.PI) / 2) - 10);
+  svg.querySelectorAll('.sl').forEach((g) => {
+    const ts = [...g.querySelectorAll('.sl-t')];
+    if (!ts.length) return;
+    const full = ts[0].textContent;
+    let fs = FS;
+    let txt = full;
+    const set = () => ts.forEach((el) => { el.style.fontSize = fs + 'px'; el.textContent = txt; });
+    set();
+    while (ts[0].getComputedTextLength() > maxW && fs > FS_MIN) {
+      fs = Math.max(FS_MIN, fs - 0.5);
+      set();
+    }
+    while (ts[0].getComputedTextLength() > maxW && txt.length > 3) {
+      txt = txt.replace(/…$/, '').slice(0, -1).trimEnd() + '…';
+      set();
+    }
+    if (txt !== full) g.insertAdjacentHTML('afterbegin', `<title>${esc(full)}</title>`);
+  });
 }
 function slices(d, date) {
   const g = d.grid;
@@ -222,6 +248,7 @@ export function renderToday(root) {
       <div class="a-journal">${journal(v, date)}<div class="day-foot">${ui.note === date || (v.rec && v.rec.note) ? '' : `<button class="btn ghost note-btn" data-k="note-open">${icon('note')}<span>${t('today.addNote')}</span></button>`}<div id="day-status">${status(d)}</div></div></div>
     </div>
   </div>`;
+  fitLabels(root.querySelector('.dial'), shown(g).length);
   paintTints(root);
 }
 

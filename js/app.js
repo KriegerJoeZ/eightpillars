@@ -23,6 +23,8 @@ const RENDER = { today: renderToday, grid: renderGrid, progress: renderProgress,
 const TAB_OF = { collection: 'progress', credits: 'progress' };
 let view = 'today';
 let installEv = null; // invitation à installer (beforeinstallprompt), gardée pour le bouton
+// iPhone et iPad : Safari ne propose jamais l'installation, le bouton explique le geste.
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const main = $('#view');
 
 const THEME_COLORS = { dark: '#323236', light: '#e8e6e0' };
@@ -252,14 +254,15 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') store.tick();
 });
 
-// Installation (Chrome, Edge) : le bouton n'apparaît que si le navigateur la propose
-// et que l'appli n'est pas déjà ouverte comme appli installée.
+// Installation : sur Chrome, Edge et Samsung Internet, le bouton n'apparaît que si le navigateur
+// la propose ; sur iPhone et iPad (Safari ne la propose jamais), il explique le geste à faire.
+// Jamais quand l'appli est déjà ouverte comme appli installée.
 function standalone() {
   return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 }
 function paintInstall() {
   const b = $('#install-btn');
-  b.hidden = !installEv || standalone();
+  b.hidden = !(installEv || IOS) || standalone();
   if (b.hidden) return;
   b.innerHTML = `${icon('download')}<span>${t('st.installShort')}</span>`;
   b.title = t('st.install');
@@ -274,7 +277,10 @@ addEventListener('appinstalled', () => {
   paintInstall();
 });
 $('#install-btn').addEventListener('click', async () => {
-  if (!installEv) return;
+  if (!installEv) {
+    if (IOS) toast(t('st.installIos'), 7000);
+    return;
+  }
   const ev = installEv;
   ev.prompt();
   try {

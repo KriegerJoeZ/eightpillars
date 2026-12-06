@@ -1,7 +1,7 @@
 // Message bref en bas de l'écran (dans la couche supérieure, au-dessus des feuilles ouvertes).
 let el;
 let timer;
-export function toast(msg) {
+export function toast(msg, ms = 2400) {
   if (!el) {
     el = document.createElement('div');
     el.className = 'toast';
@@ -22,5 +22,5 @@ export function toast(msg) {
   timer = setTimeout(() => {
     el.classList.remove('show');
     setTimeout(() => el.hidePopover && el.matches(':popover-open') && el.hidePopover(), 300);
-  }, 2400);
+  }, ms);
 }

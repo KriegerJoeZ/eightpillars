@@ -1,11 +1,11 @@
 {
   "name": "Eight Pillars",
   "short_name": "Eight Pillars",
-  "description": "One goal, eight pillars, sixty-four daily actions. Free, private, works offline.",
+  "description": "Un grand objectif, 8 piliers, 64 actions. Chaque semaine parfaite dévoile un morceau d’un chef-d’œuvre. Gratuit, sans compte, hors ligne.",
   "id": "./",
   "start_url": "./#today",
   "scope": "./",
-  "lang": "en",
+  "lang": "fr",
   "dir": "ltr",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
@@ -20,7 +20,7 @@
     { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "screenshots": [
-    { "src": "screenshots/wide-grid.jpg", "sizes": "799x500", "type": "image/jpeg", "form_factor": "wide", "label": "The 9 × 9 grid with its paintings" },
-    { "src": "screenshots/narrow-today.jpg", "sizes": "469x1015", "type": "image/jpeg", "form_factor": "narrow", "label": "Today: tick your actions" }
+    { "src": "screenshots/wide-today.jpg", "sizes": "1280x800", "type": "image/jpeg", "form_factor": "wide", "label": "Aujourd’hui : la roue des piliers et les actions à cocher" },
+    { "src": "screenshots/narrow-today.jpg", "sizes": "860x1864", "type": "image/jpeg", "form_factor": "narrow", "label": "Aujourd’hui : coche tes actions du jour" }
   ]
 }

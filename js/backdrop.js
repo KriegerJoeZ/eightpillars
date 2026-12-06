@@ -83,6 +83,7 @@ let raf = 0;
 let lastDraw = 0;
 let act = 0;
 let maskDirty = true;
+const REST = 8000; // ms sans geste avant que la trame ne se fige
 
 const density = (c, r, sx, sy) => {
   const dx = (c * CW - W / 2) / W;
@@ -95,7 +96,8 @@ function setup() {
   W = cv.clientWidth || innerWidth;
   H = cv.clientHeight || innerHeight;
   // Au plus 2,4 millions de pixels : sur les très grands écrans, la trame est un peu moins fine.
-  dpr = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(2.4e6 / (W * H)));
+  // Plafond 1,5 : c'est une texture estompée, plus de finesse ne se voit pas et coûte cher.
+  dpr = Math.min(1.5, window.devicePixelRatio || 1, Math.sqrt(2.4e6 / (W * H)));
   cv.width = Math.round(W * dpr);
   cv.height = Math.round(H * dpr);
   ctx = cv.getContext('2d');
@@ -284,6 +286,8 @@ function frame(now) {
     lastDraw = now;
     paint(now);
   }
+  // Après quelques secondes sans geste, la trame se fige : plus aucun calcul jusqu'au prochain geste.
+  if (now - act > REST) return;
   raf = requestAnimationFrame(frame);
 }
 function run() {
@@ -303,6 +307,7 @@ function stir(x, y, dx, dy, a) {
 // À appeler quand la page change (vue redessinée) : le masque des textes est recalculé.
 export function refreshBackdrop() {
   maskDirty = true;
+  act = Math.max(act, performance.now() - REST + 3000);
   run();
 }
 
@@ -321,6 +326,7 @@ export function drawBackdrop(force = false) {
   ctx.putImageData(img, 0, 0);
   snapshot();
   maskDirty = true;
+  act = performance.now();
   run();
 }
 
@@ -377,8 +383,19 @@ export function initBackdrop() {
     } else run();
   });
 
-  // Défilement : les textes bougent, le masque suit.
-  addEventListener('scroll', () => refreshBackdrop(), { passive: true });
+  // Défilement : les textes bougent, le masque suit, recalculé au plus ~8 fois par seconde
+  // et une dernière fois à l'arrêt (le recalcul à chaque évènement saturait les petits téléphones).
+  let st = 0;
+  let se = 0;
+  addEventListener(
+    'scroll',
+    () => {
+      if (!st) st = setTimeout(() => ((st = 0), refreshBackdrop()), 120);
+      clearTimeout(se);
+      se = setTimeout(() => refreshBackdrop(), 160);
+    },
+    { passive: true },
+  );
   // Souris et stylet : un remous derrière le pointeur, dans le sens du mouvement.
   let pp = null;
   addEventListener(

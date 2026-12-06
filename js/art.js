@@ -140,6 +140,7 @@ export function showCardWon(ev, data, { onSee } = {}) {
   </div>`;
   if (!wonDlg.open) wonDlg.showModal();
   wonDlg.querySelector('[data-k="won-ok"]').focus({ preventScroll: true });
+  wonDlg.scrollTop = 0; // on arrive toujours par le titre « Carte gagnée »
 }
 
 // --- Teinte des noms d'action ---
@@ -219,7 +220,7 @@ function readable([r, g, b], level) {
   }
   const light = document.documentElement.dataset.theme === 'light';
   s = Math.min(0.7, s * 1.25) * (0.3 + 0.7 * level);
-  l = light ? Math.min(0.4, Math.max(0.24, l)) : Math.min(0.84, Math.max(0.7, l));
+  l = light ? Math.min(0.36, Math.max(0.22, l)) : Math.min(0.84, Math.max(0.7, l));
   return `hsl(${h.toFixed(0)} ${(s * 100).toFixed(0)}% ${(l * 100).toFixed(0)}%)`;
 }
 // Niveau 0…1 d'un morceau pour la teinte (gagné : 1, rien de prévu : 0).
